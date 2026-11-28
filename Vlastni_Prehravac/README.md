@@ -4,7 +4,7 @@ Desktopový přehrávač hudby a videa pro Windows. Nové tmavé rozhraní se ze
 
 ## Spuštění
 
-Otevřete **`dist/Pulse Music Player.exe`** nebo `start.bat`. Nové EXE obsahuje Python, Qt i FFmpeg, takže nepotřebuje instalaci Pythonu ani VLC. Původní aplikace je zálohovaná v `backups/`.
+Otevřete **`dist/Pulse Music Player/Pulse Music Player.exe`** nebo `start.bat`. Složka obsahuje Python, Qt i FFmpeg, takže nepotřebuje instalaci Pythonu ani VLC. Na jiný počítač kopírujte celou složku `dist/Pulse Music Player/`, ne jen EXE. Pokud se aplikace nespustí, důvod najdete v `%LOCALAPPDATA%/Pulse Player/startup-error.log`. Původní aplikace je zálohovaná v `backups/`.
 
 ## Ovládání
 

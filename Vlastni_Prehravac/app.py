@@ -4,6 +4,29 @@ import os
 import sys
 from pathlib import Path
 os.environ.setdefault('QT_MEDIA_BACKEND', 'ffmpeg')
+
+
+def _report_startup_error(exc_type, exc, tb):
+    """Windowed builds have no console: log the error and show a native dialog."""
+    import traceback
+    text = ''.join(traceback.format_exception(exc_type, exc, tb))
+    log = Path(os.environ.get('PULSE_DATA_DIR') or os.path.join(
+        os.environ.get('LOCALAPPDATA', str(Path.home())), 'Pulse Player')) / 'startup-error.log'
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(text, encoding='utf-8')
+    except OSError:
+        pass
+    if sys.stderr:
+        sys.stderr.write(text)
+    if sys.platform == 'win32':
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(
+            None, f'Pulse Player se nepodařilo spustit.\n\n{exc}\n\nPodrobnosti: {log}',
+            'Pulse Player', 0x10)
+
+
+sys.excepthook = _report_startup_error
 from media_runtime import prepare_media_runtime
 prepare_media_runtime()
 
@@ -1386,6 +1409,7 @@ if __name__ == '__main__':
     app.setOrganizationName('Pulse')
     window = PulseApp()
     window.show()
+    sys.excepthook = sys.__excepthook__  # startup finished; keep normal handling
     if len(sys.argv) > 1:
         window.import_paths(sys.argv[1:])
     sys.exit(app.exec())

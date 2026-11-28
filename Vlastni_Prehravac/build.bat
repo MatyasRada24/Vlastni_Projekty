@@ -16,7 +16,7 @@ if errorlevel 1 goto error
 if errorlevel 1 goto error
 .venv\Scripts\python.exe -m PyInstaller --clean --noconfirm "Pulse Music Player.spec"
 if errorlevel 1 goto error
-echo Hotovo: dist\Pulse Music Player.exe
+echo Hotovo: dist\Pulse Music Player\Pulse Music Player.exe
 pause
 exit /b 0
 :error

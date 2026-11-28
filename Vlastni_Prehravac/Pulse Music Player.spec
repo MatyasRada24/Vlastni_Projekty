@@ -35,7 +35,12 @@ a.binaries = [(dest, str(runtime_dir / Path(dest).name), kind)
               if Path(dest).name in manifest['files'] else (dest, source, kind)
               for dest, source, kind in a.binaries]
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, a.binaries, a.datas, [],
+# One-folder build: a onefile EXE unpacks ~300 MB of unsigned DLLs into %TEMP%
+# on every launch, which Windows 11 Smart App Control / Defender block or scan
+# for a long time. Shipping the folder avoids that and starts much faster.
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True,
     name='Pulse Music Player', debug=False, bootloader_ignore_signals=False,
     strip=False, upx=False, console=False, disable_windowed_traceback=False,
     icon=['assets/icon.ico'])
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
+    name='Pulse Music Player')
