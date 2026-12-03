@@ -1,3 +1,7 @@
+// Raised with every change the server must load. The page compares it with the running server,
+// which keeps the code it started with until spustit.cmd is run again.
+export const appVersion = 5;
+
 const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
 
 export function calculateProfit(newPriceCzk, purchasePriceCzk, targetProfit = 0) {

@@ -12,6 +12,7 @@ import { createSellerWatch, sellerInputSchema } from './src/sellers.js';
 import { SourceError } from './src/http.js';
 import { partBrands } from './src/parts.js';
 import { cpuSeries, gpuSeries } from './src/hardware.js';
+import { appVersion } from './public/pricing.js';
 
 const jobs = new Map();
 const staticFiles = { '/': ['index.html','text/html'], '/app.js': ['app.js','text/javascript'], '/pricing.js':['pricing.js','text/javascript'], '/style.css': ['style.css','text/css'], '/favicon.svg':['favicon.svg','image/svg+xml'], '/fonts/fonts.css':['fonts/fonts.css','text/css'] };
@@ -50,7 +51,7 @@ export function createServer() {
       if (req.headers.origin && !origins.includes(req.headers.origin)) return send(403, { error: 'Nepovolený původ požadavku.' });
       const path = new URL(req.url, origins[0]).pathname;
       if (req.method === 'GET' && path === '/api/config') return send(200, {
-        searchVersion: 4, limits: { pages: 100, detailLimit: 500, priceLookupLimit: 200 },
+        appVersion, searchVersion: 4, limits: { pages: 100, detailLimit: 500, priceLookupLimit: 200 },
         priceSources:Object.values(priceRetailers).map(({id,name}) => ({id,name})),
         ebayConfigured: Boolean(process.env.EBAY_ACCESS_TOKEN || (process.env.EBAY_CLIENT_ID && process.env.EBAY_CLIENT_SECRET)),
         categories: Object.entries(categories).map(([id, { label, group }]) => ({ id, label, group: group ?? null })),

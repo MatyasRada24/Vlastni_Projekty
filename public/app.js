@@ -1,4 +1,4 @@
-import {calculateProfit, calculateNet, importCost, mergeCosts, costLabels, validateManualPrice, withManualPrice} from './pricing.js';
+import {appVersion, calculateProfit, calculateNet, importCost, mergeCosts, costLabels, validateManualPrice, withManualPrice} from './pricing.js';
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, x => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[x]));
 const money = value => new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 }).format(value);
@@ -625,6 +625,7 @@ $('#export').addEventListener('click', () => {
 
 try {
   config = await api('/api/config');
+  if (config.appVersion !== appVersion) { const text = 'Server běží ve starší verzi než stránka, takže některé filtry nefungují. Zavři okno serveru a spusť znovu spustit.cmd.'; showError(text); toast(text); }
   applyCategory();
   $('#ebay-hint').textContent = config.ebayConfigured ? '' : 'vyžaduje klíč';
   $('#connection-status').innerHTML = `Bazoš a Aukro: veřejné stránky<br>eBay: <strong>${config.ebayConfigured ? 'klíče nastaveny (přístup se ověří při hledání)' : 'chybí API klíče'}</strong>`;
