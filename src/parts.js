@@ -124,7 +124,11 @@ const extractCached = memo(key => {
     // A card title such as "Sapphire RX 580 8GB" states the memory with no other size around it.
     specs.vramGb = vram !== undefined ? vram : pick([texts[0]], text => all(text, /\b(\d{1,2})\s*gb\b/g, m => +m[1]).filter(n => [1,2,3,4,6,8,10,11,12,16,20,24,32,48].includes(n)));
   }
-  if (kind === 'cpu' && !specs.socket) specs.socket = socketOfCpu(extractHardware({ title: rawTitle, description: rawDescription }).cpu);
+  if (kind === 'cpu' || kind === 'gpu') {
+    const hardware = extractHardware({ title: rawTitle, description: rawDescription });
+    specs.series = kind === 'cpu' ? hardware.cpuSeries : hardware.gpuSeries;
+    if (kind === 'cpu' && !specs.socket) specs.socket = socketOfCpu(hardware.cpu);
+  }
   return specs;
 }, 10000);
 
@@ -139,8 +143,8 @@ const checks = {
     [f.minCapacityGb, s.capacityGb, () => s.capacityGb >= f.minCapacityGb], [f.minReadMbs, s.readMbs, () => s.readMbs >= f.minReadMbs],
     [f.minTbw, s.tbw, () => s.tbw >= f.minTbw], [f.minHealth, s.healthPct, () => s.healthPct >= f.minHealth],
   ],
-  gpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.pcie, s.pcie, () => s.pcie >= +f.pcie], [f.minVramGb, s.vramGb, () => s.vramGb >= f.minVramGb]],
-  cpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.socket, s.socket, () => s.socket === f.socket], [f.minCores, s.cores, () => s.cores >= f.minCores]],
+  gpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.series, s.series, () => s.series === f.series], [f.pcie, s.pcie, () => s.pcie >= +f.pcie], [f.minVramGb, s.vramGb, () => s.vramGb >= f.minVramGb]],
+  cpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.series, s.series, () => s.series === f.series], [f.socket, s.socket, () => s.socket === f.socket], [f.minCores, s.cores, () => s.cores >= f.minCores]],
   ram: (s, f) => [[f.brand, s.brand, () => s.brand === f.brand], [f.memType, s.memType, () => s.memType === f.memType], [f.ramForm, s.form, () => s.form === f.ramForm], [f.minCapacityGb, s.capacityGb, () => s.capacityGb >= f.minCapacityGb], [f.minMhz, s.mhz, () => s.mhz >= f.minMhz]],
   psu: (s, f) => [
     [f.brand, s.brand, () => s.brand === f.brand],

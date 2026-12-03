@@ -32,6 +32,7 @@ const partSchema = z.object({
   minWatts: minimum(3000), efficiency: z.enum(['', 'white', 'bronze', 'silver', 'gold', 'platinum', 'titanium']).default(''), modular: z.enum(['', 'semi', 'full']).default(''),
   boardForm: z.enum(['', 'eatx', 'atx', 'matx', 'itx']).default(''),
   brand: z.string().trim().max(40).default(''), minM2Slots: minimum(8), pcie: z.enum(['', '4', '5']).default(''), cooling: z.enum(['', 'air', 'liquid']).default(''),
+  series: z.string().trim().max(20).default(''),
 }).default({});
 export const searchSchema = z.object({
   // The optional model; empty browses the whole category.
@@ -49,6 +50,9 @@ export const searchSchema = z.object({
   // Computers: chip makers, memory and disk. Phones: brand, system, chip family, memory and storage.
   cpuVendor: z.enum(['', 'intel', 'amd', 'apple', 'qualcomm']).default(''),
   gpuVendor: z.enum(['', 'nvidia', 'amd', 'intel']).default(''),
+  // Series ids come from hardware.js (i5, ultra7, r9, aimax, rtx40, rx7000, …).
+  cpuSeries: z.string().trim().max(20).default(''),
+  gpuSeries: z.string().trim().max(20).default(''),
   ramType: z.enum(['', 'ddr2', 'ddr3', 'ddr4', 'ddr5']).default(''),
   diskType: z.enum(['', 'hdd', 'sata', 'm2']).default(''),
   phoneOs: z.enum(['', 'android', 'ios']).default(''),
