@@ -30,15 +30,34 @@ function socketOfCpu(cpu) {
   if (m && !/[UH]/.test(m[2])) return +m[1][0] >= 7 ? 'AM5' : 'AM4';
   return null;
 }
-const chipsets = [['AM4',/\b[abx](?:3[257]0|4[57]0|5[2457]0)\b/], ['AM5',/\b(?:a620|b650e?|x670e?|b850|x870e?)\b/], ['LGA1851',/\b(?:z890|b860|h810)\b/],
-  ['LGA1700',/\b(?:h610|b660|h670|z690|b760|h770|z790)\b/], ['LGA1200',/\b(?:h410|b460|h470|z490|h510|b560|h570|z590)\b/],
-  ['LGA1151',/\b(?:h110|b150|h170|z170|b250|h270|z270|h310|b360|b365|h370|z370|z390)\b/], ['LGA1150',/\b(?:h81|b85|h87|z87|h97|z97)\b/], ['LGA1155',/\b(?:h61|b75|h77|z77|z68|p67|h67)\b/]];
+// The chipset names the socket; a letter after it is the board size ("B450M", "Z790I").
+const chipsets = [['AM4','[abx](?:3[257]0|4[57]0|5[2457]0)'], ['AM5','(?:a620|b650e?|x670e?|b850|x870e?)'], ['LGA1851','(?:z890|b860|h810)'],
+  ['LGA1700','(?:h610|b660|h670|z690|b760|h770|z790)'], ['LGA1200','(?:h410|b460|h470|z490|h510|b560|h570|z590)'],
+  ['LGA1151','(?:h110|b150|h170|z170|b250|h270|z270|h310|b360|b365|h370|z370|z390)'], ['LGA1150','(?:h81|b85|h87|z87|h97|z97)'], ['LGA1155','(?:h61|b75|h77|z77|z68|p67|h67)']]
+  .map(([socket, names]) => [socket, new RegExp(String.raw`\b${names}[a-z]?\b`)]);
+
+// Brands offered per kind: [id, label, words naming it]. CPUs and GPUs use the chip maker instead.
+export const partBrands = {
+  ram: [['kingston','Kingston',['kingston','hyperx']], ['crucial','Crucial',['crucial','ballistix']], ['corsair','Corsair',['corsair']], ['gskill','G.Skill',['g skill','gskill']], ['samsung','Samsung',['samsung']], ['hynix','SK Hynix',['hynix']], ['micron','Micron',['micron']], ['adata','ADATA',['adata','xpg']], ['patriot','Patriot',['patriot']], ['teamgroup','TeamGroup',['teamgroup','team group','t force']]],
+  ssd: [['samsung','Samsung',['samsung']], ['kingston','Kingston',['kingston']], ['crucial','Crucial',['crucial']], ['wd','WD',['wd','western digital']], ['seagate','Seagate',['seagate']], ['adata','ADATA',['adata','xpg']], ['intel','Intel',['intel']], ['lexar','Lexar',['lexar']], ['sandisk','SanDisk',['sandisk']], ['transcend','Transcend',['transcend']]],
+  psu: [['seasonic','Seasonic',['seasonic']], ['corsair','Corsair',['corsair']], ['bequiet','be quiet!',['be quiet','bequiet']], ['asus','ASUS',['asus','rog']], ['gigabyte','Gigabyte',['gigabyte','aorus']], ['msi','MSI',['msi']], ['coolermaster','Cooler Master',['cooler master','coolermaster']], ['evga','EVGA',['evga']], ['fsp','FSP / Fortron',['fsp','fortron']], ['thermaltake','Thermaltake',['thermaltake']], ['endorfy','Endorfy',['endorfy','fortis','silentiumpc']]],
+  cooling: [['noctua','Noctua',['noctua']], ['bequiet','be quiet!',['be quiet','bequiet']], ['arctic','Arctic',['arctic']], ['coolermaster','Cooler Master',['cooler master','coolermaster']], ['corsair','Corsair',['corsair']], ['nzxt','NZXT',['nzxt']], ['deepcool','Deepcool',['deepcool']], ['thermalright','Thermalright',['thermalright']], ['scythe','Scythe',['scythe']], ['endorfy','Endorfy',['endorfy','silentiumpc']]],
+  mb: [['asus','ASUS',['asus','rog','tuf']], ['gigabyte','Gigabyte',['gigabyte','aorus']], ['asrock','ASRock',['asrock']], ['msi','MSI',['msi']], ['biostar','Biostar',['biostar']]],
+  case: [['fractal','Fractal Design',['fractal']], ['nzxt','NZXT',['nzxt']], ['corsair','Corsair',['corsair']], ['bequiet','be quiet!',['be quiet','bequiet']], ['lianli','Lian Li',['lian li','lianli']], ['coolermaster','Cooler Master',['cooler master','coolermaster']], ['phanteks','Phanteks',['phanteks']], ['zalman','Zalman',['zalman']], ['endorfy','Endorfy',['endorfy','silentiumpc']], ['thermaltake','Thermaltake',['thermaltake']]],
+};
+const brandRes = Object.fromEntries(Object.entries(partBrands).map(([kind, list]) => [kind, list.map(([id, , names]) => [id, new RegExp(`(?:^|[^a-z0-9])(?:${names.map(n => n.replace(/ /g, '[\\s.-]?')).join('|')})(?![a-z0-9])`)])]));
+const brandOf = kind => text => brandRes[kind].filter(([, re]) => re.test(text)).map(([id]) => id);
+// "PCIe 4.0", "Gen4", "PCI-E 5.0 x16": the newest generation named.
+const pcie = text => { const gens = all(text, /\bpci-?\s?e(?:xpress)?\s*(?:gen\s*)?([345])(?:\.0)?\b|\bgen\s*([345])\b(?:\s*x\s*\d)?/g, m => +(m[1] ?? m[2])); return gens.length ? [Math.max(...gens)] : []; };
+// "2x M.2", "3 sloty M.2", "M.2 sloty: 4".
+const m2Slots = text => [...all(text, /\b([1-8])\s*(?:x|×)?\s*(?:sloty?|slotu|konektory?)?\s*m\.?\s?2\b/g, m => +m[1]), ...all(text, /\bm\.?\s?2\s*(?:sloty?|slotu|slots?)\s*[:=-]?\s*([1-8])\b/g, m => +m[1])];
 
 const efficiencyRank = ['white','bronze','silver','gold','platinum','titanium'];
 export const efficiencies = efficiencyRank;
 
 const readers = {
   ssd: {
+    brand: brandOf('ssd'), pcie,
     // "M.2" alone does not say NVMe or SATA; a 2.5" drive or a bare "SATA" is a SATA disk.
     interface: text => {
       const m2 = /\bm\.?\s?2\b|\b2280\b/.test(text), nvme = /\b(?:nvme|pci-?e|pcie)\b/.test(text), sata = /\bsata\b/.test(text);
@@ -55,6 +74,7 @@ const readers = {
     healthPct: text => [...all(text, /\b(?:zdravi|health|zivotnost|kondice|stav|smart)\s*(?:disku\s*)?[:=-]?\s*(\d{1,3})\s*%/g, m => +m[1]), ...all(text, /\b(\d{1,3})\s*%\s*(?:zdravi|health|zivotnost)/g, m => +m[1])].filter(n => n <= 100),
   },
   gpu: {
+    pcie,
     chip: text => [...new Set([/\b(?:nvidia|geforce|rtx|gtx|quadro|gt\s?\d{3,4})\b/.test(text) && 'nvidia', /\b(?:radeon|rx\s?\d{3,4}|amd)\b/.test(text) && 'amd', /\b(?:intel\s+)?arc\s+a\d{3}\b/.test(text) && 'intel'].filter(Boolean))],
   },
   cpu: {
@@ -63,6 +83,7 @@ const readers = {
     cores: text => all(text, /\b(\d{1,2})\s*(?:-|\s)?(?:jader|jadra|jadrovy|jadrov\w*|cores?|c\s*\/\s*\d{1,2}\s*t)/g, m => +m[1]).filter(n => n >= 1 && n <= 64),
   },
   ram: {
+    brand: brandOf('ram'),
     memType,
     form: text => { const so = /\b(?:so-?\s?dimm|sodimm|notebook\w*|laptop\w*|ntb)\b/.test(text); const dimm = /\b(?:u?dimm|desktop\w*|stolni)\b/.test(text.replace(/so-?\s?dimm/g, '')); return so && dimm ? ['sodimm','dimm'] : [so ? 'sodimm' : dimm ? 'dimm' : null]; },
     // "32GB (2x16GB)" is one 32 GB kit; "2x 8 GB" alone is 16 GB.
@@ -70,15 +91,20 @@ const readers = {
     mhz: text => [...all(text, /\b(\d{3,4})\s*(?:mhz|mt\s*\/\s*s)\b/g, m => +m[1]), ...all(text, /\bddr[2-5]l?\s*-\s*(\d{3,4})\b/g, m => +m[1]), ...all(text, /\bpc[2-5]l?-(\d{4,5})\b/g, m => Math.round(m[1] / 8 / 100) * 100)].filter(n => n >= 400 && n <= 12000),
   },
   psu: {
+    brand: brandOf('psu'),
     watts: text => all(text, /\b(\d{3,4})\s*w(?:att\w*)?\b/g, m => +m[1]).filter(n => n >= 150 && n <= 2500),
     efficiency: text => { const levels = all(text, /\b(titanium|platin\w*|gold|silver|bronze)\b/g, m => /^platin/.test(m[1]) ? 'platinum' : m[1]); return levels.length ? levels : [/\b80\s*(?:\+|plus)/.test(text) ? 'white' : null]; },
     modular: text => [/\b(?:nemodul\w*|non-?\s?modular)\b/.test(text) ? 'none' : /\b(?:plne|full(?:y)?|zcela)\s*-?\s*modul\w*/.test(text) ? 'full' : /\b(?:semi|polo|castecne)\s*-?\s*modul\w*/.test(text) ? 'semi' : /\bmodul(?:arni|ar)\b/.test(text) ? 'modular' : null],
   },
   mb: {
+    brand: brandOf('mb'), m2Slots, pcie,
     socket: text => { const named = socketText(text); return named.length ? named : chipsets.filter(([, re]) => re.test(text)).map(([s]) => s); },
     memType,
     form: text => [/\be-?\s?atx\b/.test(text) ? 'eatx' : /\b(?:micro\s*-?\s*atx|m-?atx|matx|uatx|µatx)\b/.test(text) ? 'matx' : /\b(?:mini\s*-?\s*itx|m-?itx|itx)\b/.test(text) ? 'itx' : /\batx\b/.test(text) ? 'atx' : null],
   },
+  case: { brand: brandOf('case') },
+  // An AIO or custom loop is liquid; any other CPU cooler (tower, heatpipe, passive) is air cooling.
+  cooling: { brand: brandOf('cooling'), type: text => [/\b(?:aio|vodni|vodnik|liquid|water|kapalin\w*)\b/.test(text) ? 'liquid' : /\b(?:vzduch\w*|tower|vezov\w*|air|heatsink|heatpipe|pasiv\w*|chladic\w*|cooler)\b/.test(text) ? 'air' : null] },
 };
 
 // Aukro parameters give buckets ("Výkon zdroje: 550 - 649 W", "Kapacita: 500 - 999 GB"), not the part's value.
@@ -108,20 +134,25 @@ export const extractPart = (item, kind) => readers[kind] ? { ...extractCached(`$
 // Each check: [filter value is set, specs value, does it pass]. Unknown values follow "Pustit i neznámé".
 const checks = {
   ssd: (s, f) => [
+    [f.brand, s.brand, () => s.brand === f.brand], [f.pcie, s.pcie, () => s.pcie >= +f.pcie],
     [f.interface, s.interface, () => f.interface === 'm2' ? ['m2','nvme','m2sata'].includes(s.interface) : s.interface === 'm2' ? undefined : s.interface === f.interface],
     [f.minCapacityGb, s.capacityGb, () => s.capacityGb >= f.minCapacityGb], [f.minReadMbs, s.readMbs, () => s.readMbs >= f.minReadMbs],
     [f.minTbw, s.tbw, () => s.tbw >= f.minTbw], [f.minHealth, s.healthPct, () => s.healthPct >= f.minHealth],
   ],
-  gpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.minVramGb, s.vramGb, () => s.vramGb >= f.minVramGb]],
+  gpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.pcie, s.pcie, () => s.pcie >= +f.pcie], [f.minVramGb, s.vramGb, () => s.vramGb >= f.minVramGb]],
   cpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.socket, s.socket, () => s.socket === f.socket], [f.minCores, s.cores, () => s.cores >= f.minCores]],
-  ram: (s, f) => [[f.memType, s.memType, () => s.memType === f.memType], [f.ramForm, s.form, () => s.form === f.ramForm], [f.minCapacityGb, s.capacityGb, () => s.capacityGb >= f.minCapacityGb], [f.minMhz, s.mhz, () => s.mhz >= f.minMhz]],
+  ram: (s, f) => [[f.brand, s.brand, () => s.brand === f.brand], [f.memType, s.memType, () => s.memType === f.memType], [f.ramForm, s.form, () => s.form === f.ramForm], [f.minCapacityGb, s.capacityGb, () => s.capacityGb >= f.minCapacityGb], [f.minMhz, s.mhz, () => s.mhz >= f.minMhz]],
   psu: (s, f) => [
+    [f.brand, s.brand, () => s.brand === f.brand],
     [f.minWatts, s.watts, () => s.watts >= f.minWatts],
     [f.efficiency, s.efficiency, () => efficiencyRank.indexOf(s.efficiency) >= efficiencyRank.indexOf(f.efficiency)],
     // "Modulární" without full or semi passes the semi-modular minimum but stays unknown for full.
     [f.modular, s.modular, () => s.modular === 'none' ? false : f.modular === 'full' ? (s.modular === 'modular' ? undefined : s.modular === 'full') : true],
   ],
-  mb: (s, f) => [[f.socket, s.socket, () => s.socket === f.socket], [f.memType, s.memType, () => s.memType === f.memType], [f.boardForm, s.form, () => s.form === f.boardForm]],
+  mb: (s, f) => [[f.brand, s.brand, () => s.brand === f.brand], [f.socket, s.socket, () => s.socket === f.socket], [f.memType, s.memType, () => s.memType === f.memType], [f.boardForm, s.form, () => s.form === f.boardForm],
+    [f.minM2Slots, s.m2Slots, () => s.m2Slots >= f.minM2Slots], [f.pcie, s.pcie, () => s.pcie >= +f.pcie]],
+  case: (s, f) => [[f.brand, s.brand, () => s.brand === f.brand]],
+  cooling: (s, f) => [[f.brand, s.brand, () => s.brand === f.brand], [f.cooling, s.type, () => s.type === f.cooling]],
 };
 
 export function partMatches(specs, part, kind, includeUnknown) {

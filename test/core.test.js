@@ -116,7 +116,7 @@ test('Required terms are searched for, not just filtered', async () => {
   assert.equal(evaluate(phone('Tech-Protect FlexAir Hybrid MagSafe pouzdro na Google Pixel 10A'), plan, f), null);
   assert.deepEqual(damageEvidence({ title:'Google Pixel 10a', description:'Prodám nepoškozený/jako nový Pixel 10a', condition:'' }), []);
   // "Pixel 9" is one model name, so the model code G9S9B of a Pixel 6 does not count as a 9.
-  const f9 = searchSchema.parse({ prompt:'Google Pixel 9', sources:['ebay'], category:'phones', maxPrice:null, minVramGb:8, cpu:'i7' });
+  const f9 = searchSchema.parse({ prompt:'Google Pixel 9', sources:['ebay'], category:'phones', maxPrice:null, cpuVendor:'intel', ramType:'ddr5' });
   const nine = await createPlan(f9, { env:{} });
   assert.deepEqual(nine.keywords, ['google', 'pixel 9']);
   assert.ok(evaluate(phone('Google Pixel 9a 128GB Iris'), nine, f9), 'notebook and PC filters must not apply to phones');
@@ -195,24 +195,30 @@ test('External and executable listing links are rejected', () => {
   assert.equal(safeUrl('','https://aukro.cz',['aukro.cz']),null);
   assert.equal(safeUrl('javascript:alert(1)','https://aukro.cz',['aukro.cz']),null); assert.equal(safeUrl('https://evil.test/','https://aukro.cz',['aukro.cz']),null); assert.equal(safeUrl('https://aukro.cz@evil.test/','https://aukro.cz',['aukro.cz']),null);
 });
-test('Phones read brand, RAM and storage; notebooks read VRAM; each category filters only its own parameters', async () => {
+test('Phones read brand, OS, chip, RAM and storage; computers read chip makers, memory and disk; each category filters only its own parameters', async () => {
   const { extractPhone, extractHardware, hardwareMatches } = await import('../src/hardware.js');
   const phone = (title, description = '') => extractPhone({ title, description });
-  assert.deepEqual({ ...phone('Samsung Galaxy S23 8/256GB') }, { kind:'phone', brand:'SAMSUNG', ramGb:8, storageGb:256 });
-  assert.deepEqual({ ...phone('iPhone 13 128GB, stav 10/10') }, { kind:'phone', brand:'APPLE', ramGb:null, storageGb:128 });
-  assert.deepEqual({ ...phone('Redmi Note 13 Pro', 'RAM: 12 GB, úložiště 512 GB') }, { kind:'phone', brand:'XIAOMI', ramGb:12, storageGb:512 });
+  assert.deepEqual({ ...phone('Samsung Galaxy S23 8/256GB') }, { kind:'phone', brand:'SAMSUNG', os:'android', chip:null, ramGb:8, storageGb:256 });
+  assert.deepEqual({ ...phone('iPhone 13 128GB, stav 10/10') }, { kind:'phone', brand:'APPLE', os:'ios', chip:'apple', ramGb:null, storageGb:128 });
+  assert.deepEqual({ ...phone('Redmi Note 13 Pro', 'RAM: 12 GB, úložiště 512 GB') }, { kind:'phone', brand:'XIAOMI', os:'android', chip:null, ramGb:12, storageGb:512 });
   assert.equal(phone('Google Pixel 9 - 12/256 porcelain').ramGb, 12);
+  assert.equal(phone('Google Pixel 9 - 12/256 porcelain').chip, 'tensor');
+  assert.equal(phone('Xiaomi Redmi Note 12', 'Procesor Snapdragon 685').chip, 'snapdragon');
   assert.equal(extractHardware({ title:'Lenovo Legion 5, RTX 3060, 16GB RAM', description:'' }).vramGb, 6);
   assert.equal(extractHardware({ title:'Asus TUF RTX 4060 8GB, 16GB RAM, 1TB SSD', description:'' }).vramGb, 8);
   assert.equal(extractHardware({ title:'HP ProBook 450 G8 i5 Iris Xe', description:'' }).vramGb, 0);
   assert.equal(extractHardware({ title:'Dell G15 RTX 3050', description:'' }).vramGb, null);
-  const laptop = extractHardware({ title:'Lenovo Legion 5 RTX 3060 16GB RAM 512GB SSD', description:'' });
-  const f = searchSchema.parse({ prompt:'notebook', sources:['bazos'], brand:'LENOVO', minRamGb:16, minStorageGb:512, minVramGb:6, cpu:'ryzen 9' });
-  assert.ok(hardwareMatches(laptop, f, 'laptops'), 'CPU is not a notebook filter');
-  assert.equal(hardwareMatches(laptop, { ...f, minVramGb:8 }, 'laptops'), false);
-  assert.equal(hardwareMatches(laptop, { ...f, brand:'HP' }, 'laptops'), false);
-  assert.equal(hardwareMatches(laptop, f, 'desktops'), false, 'CPU is a PC filter');
+  const laptop = extractHardware({ title:'Lenovo Legion 5 Ryzen 7 5800H RTX 3060 16GB DDR4 512GB NVMe SSD', description:'' });
+  assert.deepEqual([laptop.cpuVendor, laptop.gpuVendor, laptop.ramType, laptop.diskType], ['amd', 'nvidia', 'ddr4', 'm2']);
+  assert.equal(extractHardware({ title:'PC i5-9400, GTX 1660, 16GB, 1TB HDD', description:'' }).diskType, 'hdd');
+  assert.equal(extractHardware({ title:'Dell OptiPlex, SSD 256GB SATA', description:'' }).diskType, 'sata');
+  const f = searchSchema.parse({ prompt:'notebook', sources:['bazos'], brand:'APPLE', cpuVendor:'amd', gpuVendor:'nvidia', ramType:'ddr4', diskType:'m2', minRamGb:16, minStorageGb:512 });
+  assert.ok(hardwareMatches(laptop, f, 'laptops'), 'a phone brand is not a notebook filter');
+  assert.equal(hardwareMatches(laptop, { ...f, cpuVendor:'intel' }, 'laptops'), false);
+  assert.equal(hardwareMatches(laptop, { ...f, diskType:'sata' }, 'minipc'), false);
+  assert.equal(hardwareMatches(laptop, { ...f, minRamGb:32 }, 'desktops'), false);
   assert.ok(hardwareMatches(null, f, 'gpu'));
+  assert.equal(hardwareMatches(phone('iPhone 13 128GB'), { ...f, phoneOs:'android' }, 'phones'), false);
   const google = await createPlan(searchSchema.parse({ prompt:'telefon', sources:['bazos'], category:'phones', brand:'GOOGLE' }), { env:{} });
   assert.equal(searchUrl('bazos', google), 'https://mobil.bazos.cz/google/');
   assert.equal(searchUrl('aukro', google), 'https://aukro.cz/mobilni-telefony?text=google');

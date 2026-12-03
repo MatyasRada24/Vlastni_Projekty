@@ -42,34 +42,45 @@ async function api(url, options = {}) {
 const terms = id => $(id).value.split(',').map(x => x.trim()).filter(Boolean);
 const price = id => $(id).value.trim() === '' ? null : Number($(id).value);
 function filters() {
-  return { prompt: $('#prompt').value.trim(), sources: [...document.querySelectorAll('[name=source]:checked')].map(x => x.value), category: searchCategory(), condition: $('#condition').value, minPrice: price('#min-price'), maxPrice: price('#max-price'), includeTerms: terms('#include'), excludeTerms: terms('#exclude'), location: $('#location').value.trim(), region: $('#region').value, pages: Number($('#pages').value), detailLimit: Number($('#detail-limit').value), includeAuctions: $('#auctions').checked, includeUnknownPrice: $('#unknown-price').checked, usdRate: Number($('#usd-rate').value), eurRate: Number($('#eur-rate').value), gbpRate: Number($('#gbp-rate').value), brand:$('#brand').value, cpu:$('#cpu').value.trim(), gpu:$('#gpu').value.trim(), minRamGb:price('#min-ram'), minStorageGb:price('#min-storage'), minVramGb:price('#min-vram'), part:partFilters(), includeUnknownSpecs:$('#unknown-specs').checked, lookupNewPrices:$('#lookup-prices').checked, priceLookupLimit:Number($('#price-lookup-limit').value), targetProfit:Number($('#target-profit').value), priceSources:[...document.querySelectorAll('[name=price-source]:checked')].map(x => x.value) };
+  return { prompt: $('#prompt').value.trim(), sources: [...document.querySelectorAll('[name=source]:checked')].map(x => x.value), category: searchCategory(), condition: $('#condition').value, minPrice: price('#min-price'), maxPrice: price('#max-price'), includeTerms: terms('#include'), excludeTerms: terms('#exclude'), location: $('#location').value.trim(), region: $('#region').value, pages: Number($('#pages').value), detailLimit: Number($('#detail-limit').value), includeAuctions: $('#auctions').checked, includeUnknownPrice: $('#unknown-price').checked, usdRate: Number($('#usd-rate').value), eurRate: Number($('#eur-rate').value), gbpRate: Number($('#gbp-rate').value), ...deviceFilters(), part:partFilters(), includeUnknownSpecs:$('#unknown-specs').checked, lookupNewPrices:$('#lookup-prices').checked, priceLookupLimit:Number($('#price-lookup-limit').value), targetProfit:Number($('#target-profit').value), priceSources:[...document.querySelectorAll('[name=price-source]:checked')].map(x => x.value) };
 }
 // Components are one choice in the form; the server searches each kind as its own category.
-const componentKinds = ['ram','cpu','gpu','ssd','psu','mb'];
-const brandOptions = {
-  laptops: [['LENOVO','Lenovo'],['HP','HP'],['DELL','Dell'],['ASUS','Asus'],['ACER','Acer'],['MSI','MSI'],['APPLE','Apple'],['GIGABYTE','Gigabyte'],['RAZER','Razer'],['SAMSUNG','Samsung'],['HUAWEI','Huawei'],['MICROSOFT','Microsoft'],['FUJITSU','Fujitsu'],['TOSHIBA','Toshiba'],['MEDION','Medion'],['XIAOMI','Xiaomi']],
-  phones: [['APPLE','Apple'],['SAMSUNG','Samsung'],['XIAOMI','Xiaomi'],['GOOGLE','Google'],['HUAWEI','Huawei'],['HONOR','Honor'],['MOTOROLA','Motorola'],['NOKIA','Nokia'],['ONEPLUS','OnePlus'],['OPPO','Oppo'],['REALME','Realme'],['VIVO','Vivo'],['SONY','Sony'],['NOTHING','Nothing'],['FAIRPHONE','Fairphone']],
-};
+const componentKinds = ['cpu','gpu','ram','ssd','case','psu','cooling','mb'];
+const phoneBrands = [['APPLE','Apple'],['SAMSUNG','Samsung'],['GOOGLE','Google'],['XIAOMI','Xiaomi'],['HONOR','Honor'],['VIVO','Vivo'],['REALME','Realme'],['HUAWEI','Huawei'],['MOTOROLA','Motorola'],['NOKIA','Nokia'],['ONEPLUS','OnePlus'],['OPPO','Oppo'],['SONY','Sony'],['NOTHING','Nothing'],['FAIRPHONE','Fairphone']];
+// Each phone maker's own chips first ("Google – Tensor"), then every other family.
+const phoneChips = [['apple','Apple A · Bionic'],['tensor','Google Tensor'],['snapdragon','Qualcomm Snapdragon'],['exynos','Samsung Exynos'],['dimensity','MediaTek Dimensity'],['helio','MediaTek Helio'],['kirin','HiSilicon Kirin'],['unisoc','Unisoc']];
+const brandChips = { APPLE:['apple'], GOOGLE:['tensor'], SAMSUNG:['exynos','snapdragon'], XIAOMI:['snapdragon','dimensity','helio'], HONOR:['snapdragon','dimensity'], VIVO:['dimensity','snapdragon'], REALME:['dimensity','snapdragon','helio','unisoc'], HUAWEI:['kirin'], MOTOROLA:['snapdragon','dimensity','helio'], ONEPLUS:['snapdragon','dimensity'], OPPO:['dimensity','snapdragon'], NOKIA:['snapdragon','unisoc'], SONY:['snapdragon'], NOTHING:['snapdragon','dimensity'], FAIRPHONE:['snapdragon'] };
+// Listings write 1 TB as 1000 GB, so the terabyte steps are decimal.
+const memorySteps = { computer: { ram:[8,16,32,64,128], storage:[256,512,1000,2000,4000] }, phones: { ram:[4,6,8,12,16], storage:[64,128,256,512,1000] } };
 const parameterTexts = {
-  laptops: ['Parametry notebooku a ocenění', 'Výrobce, RAM, SSD, VRAM a cenové zdroje'],
-  desktops: ['Parametry počítače', 'RAM, procesor, grafika a SSD'],
-  phones: ['Parametry telefonu', 'Výrobce, RAM a úložiště'],
-  ssd: ['Parametry SSD', 'Rozhraní, kapacita, rychlost, výdrž a zdraví'],
-  gpu: ['Parametry grafické karty', 'Výrobce čipu a VRAM'],
-  cpu: ['Parametry procesoru', 'Výrobce, patice a počet jader'],
-  ram: ['Parametry RAM', 'Typ, provedení, kapacita a frekvence'],
-  psu: ['Parametry zdroje', 'Výkon, certifikace a modularita'],
-  mb: ['Parametry základní desky', 'Patice, typ paměti a formát'],
+  desktops: ['Parametry stolního PC', 'Procesor, grafika, RAM a disk'],
+  minipc: ['Parametry mini PC', 'Procesor, grafika, RAM a disk'],
+  laptops: ['Parametry notebooku', 'Procesor, grafika, RAM a disk'],
+  phones: ['Parametry telefonu', 'Značka, OS, procesor, RAM a úložiště'],
+  cpu: ['Parametry procesoru', 'Značka, patice a počet jader'],
+  gpu: ['Parametry grafické karty', 'Značka, VRAM a PCIe'],
+  ram: ['Parametry RAM', 'Značka, typ, provedení, kapacita a frekvence'],
+  ssd: ['Parametry SSD', 'Značka, rozhraní, PCIe, kapacita, rychlost, výdrž a zdraví'],
+  case: ['Parametry PC skříně', 'Značka'],
+  psu: ['Parametry zdroje', 'Značka, výkon, certifikace a modularita'],
+  cooling: ['Parametry chlazení', 'Značka a typ chlazení'],
+  mb: ['Parametry základní desky', 'Značka, patice, paměť, formát, M.2 sloty a PCIe'],
 };
-// Component parameters: [filter key, field id, number or select, label in the "Aktivní:" summary].
+// Parameters: [filter key, field id, number or select, label in the "Aktivní:" summary].
+const deviceFields = [
+  ['brand','brand','select','Značka'], ['phoneOs','phone-os','select','OS'], ['phoneChip','phone-chip','select','Procesor'], ['cpuVendor','cpu-vendor','select','Procesor'], ['gpuVendor','gpu-vendor','select','Grafika'],
+  ['minRamGb','min-ram','number','RAM ≥ {}'], ['ramType','ram-type','select','RAM'], ['minStorageGb','min-storage','number','Disk ≥ {}'], ['diskType','disk-type','select','Disk'],
+];
 const partFields = [
-  ['interface','part-interface','select','Rozhraní'], ['minCapacityGb','part-capacity','number','Kapacita ≥ {} GB'], ['minReadMbs','part-read','number','Čtení ≥ {} MB/s'],
-  ['minTbw','part-tbw','number','Výdrž ≥ {} TBW'], ['minHealth','part-health','number','Zdraví ≥ {} %'], ['chip','part-chip','select','Čip'], ['minVramGb','part-vram','number','VRAM ≥ {} GB'],
+  ['chip','part-chip','select','Značka'], ['brand','part-brand','select','Značka'], ['interface','part-interface','select','Rozhraní'], ['minCapacityGb','part-capacity','number','Kapacita ≥ {} GB'], ['minReadMbs','part-read','number','Čtení ≥ {} MB/s'],
+  ['minTbw','part-tbw','number','Výdrž ≥ {} TBW'], ['minHealth','part-health','number','Zdraví ≥ {} %'], ['minVramGb','part-vram','number','VRAM ≥ {} GB'],
   ['socket','part-socket','select','Patice'], ['minCores','part-cores','number','Jader ≥ {}'], ['memType','part-mem','select','Paměť'], ['ramForm','part-ram-form','select','Provedení'],
   ['minMhz','part-mhz','number','≥ {} MHz'], ['minWatts','part-watts','number','Výkon ≥ {} W'], ['efficiency','part-efficiency','select','Certifikace'], ['modular','part-modular','select','Modularita'],
-  ['boardForm','part-board','select','Formát'],
+  ['boardForm','part-board','select','Formát'], ['minM2Slots','part-m2','number','M.2 ≥ {}'], ['pcie','part-pcie','select',''], ['cooling','part-cooling','select','Chlazení'],
 ];
-const partFilters = () => Object.fromEntries(partFields.map(([key,id,type]) => [key, type === 'number' ? price(`#${id}`) : $(`#${id}`).value]));
+const readFields = list => Object.fromEntries(list.map(([key,id,type]) => [key, type === 'number' ? price(`#${id}`) : $(`#${id}`).value]));
+const deviceFilters = () => readFields(deviceFields);
+const partFilters = () => readFields(partFields);
 const searchCategory = () => $('#category').value === 'components' ? $('#component').value : $('#category').value;
 // Every search is a category plus an optional model; each category remembers its own model text.
 const categoryLabel = id => componentKinds.includes(id) ? `Komponenty · ${$('#component').querySelector(`option[value="${id}"]`)?.textContent ?? id}` : $('#category').querySelector(`option[value="${id}"]`)?.textContent ?? id;
@@ -81,47 +92,58 @@ function applyPromptMode() {
   if (promptCategory !== null && category !== promptCategory) { promptMemory[promptCategory] = $('#prompt').value; $('#prompt').value = promptMemory[category] ?? ''; }
   promptCategory = category;
 }
-function applyCategory(brand = $('#brand').value) {
+// Replaces a select's options and keeps the chosen value when the new list still has it.
+function fillSelect(id, placeholder, options, keep = $(id).value) {
+  $(id).innerHTML = `<option value="">${placeholder}</option>${options.map(([value,label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('')}`;
+  $(id).value = options.some(([value]) => String(value) === String(keep)) ? keep : '';
+}
+function applyCategory() {
   applyPromptMode();
   const category = $('#category').value;
   const kind = category === 'components' ? $('#component').value : null;
   document.querySelectorAll('[data-for]').forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(category); });
   document.querySelectorAll('[data-kind]').forEach(el => { el.hidden = !el.dataset.kind.split(' ').includes(kind); });
-  const [title] = parameterTexts[kind ?? category] ?? parameterTexts.laptops;
-  $('#parameters-title').textContent = title;
-  $('#storage-label').textContent = category === 'phones' ? 'Úložiště alespoň · GB' : 'SSD alespoň · GB';
-  $('#brand').innerHTML = `<option value="">Všichni výrobci</option>${(brandOptions[category] ?? []).map(([value,label]) => `<option value="${value}">${label}</option>`).join('')}`;
-  $('#brand').value = (brandOptions[category] ?? []).some(([value]) => value === brand) ? brand : '';
+  $('#parameters-title').textContent = (parameterTexts[kind ?? category] ?? parameterTexts.laptops)[0];
+  const steps = memorySteps[category === 'phones' ? 'phones' : 'computer'], size = gb => gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`;
+  $('#ram-label').textContent = 'Velikost RAM alespoň';
+  $('#storage-label').textContent = category === 'phones' ? 'Úložiště alespoň' : 'Velikost disku alespoň';
+  fillSelect('#min-ram', 'Jakákoli', steps.ram.map(gb => [gb, size(gb)]));
+  fillSelect('#min-storage', 'Jakákoli', steps.storage.map(gb => [gb, size(gb)]));
+  fillSelect('#brand', 'Všechny značky', phoneBrands);
+  applyPhoneChips();
+  fillSelect('#part-brand', 'Všechny', config.partBrands?.[kind] ?? []);
   showActiveFilters();
 }
-// Collapsed sections list the values that currently narrow the search, e.g. "Aktivní: Grafika RTX 3070 Ti".
+// A chosen phone maker lists its own chips first.
+function applyPhoneChips() {
+  const own = brandChips[$('#brand').value] ?? [];
+  fillSelect('#phone-chip', 'Jakýkoli', [...own.map(id => phoneChips.find(([chip]) => chip === id)), ...phoneChips.filter(([id]) => !own.includes(id))]);
+}
+// Sections list the values that currently narrow the search, e.g. "Aktivní: Procesor AMD · RAM ≥ 16 GB".
 function showActiveFilters() {
   const shown = el => !el.closest('[hidden]');
   const value = id => shown($(id)) ? $(id).value.trim() : '';
-  const parameters = [
-    value('#brand') && `Výrobce ${$('#brand').selectedOptions[0].textContent}`,
-    value('#cpu') && `Procesor ${value('#cpu')}`, value('#gpu') && `Grafika ${value('#gpu')}`,
-    value('#min-ram') && `RAM ≥ ${value('#min-ram')} GB`, value('#min-storage') && `${$('#storage-label').textContent.split(' ')[0]} ≥ ${value('#min-storage')} GB`,
-    value('#min-vram') && `VRAM ≥ ${value('#min-vram')} GB`,
-    ...partFields.map(([,id,type,label]) => value(`#${id}`) && (type === 'select' ? `${label} ${$(`#${id}`).selectedOptions[0].textContent}` : label.replace('{}', value(`#${id}`)))),
-  ].filter(Boolean);
+  const describe = ([,id,type,label]) => value(`#${id}`) && (type === 'select' ? `${label} ${$(`#${id}`).selectedOptions[0].textContent}`.trim() : label.replace('{}', $(`#${id}`).tagName === 'SELECT' ? $(`#${id}`).selectedOptions[0].textContent.replace(/^Alespoň /, '') : value(`#${id}`)));
+  const parameters = [...deviceFields, ...partFields].map(describe).filter(Boolean);
   const more = [
     value('#include') && `Musí obsahovat ${value('#include')}`, value('#exclude') && `Nesmí obsahovat ${value('#exclude')}`,
     value('#location') && `Lokalita ${value('#location')}`, value('#region') && `Kraj ${$('#region').selectedOptions[0].textContent}`,
   ].filter(Boolean);
   const hint = (id, active, fallback) => { $(id).textContent = active.length ? `Aktivní: ${active.join(' · ')}` : fallback; $(id).classList.toggle('active-filters', active.length > 0); };
   hint('#parameters-hint', parameters, (parameterTexts[searchCategory()] ?? parameterTexts.laptops)[1]);
-  hint('#more-hint', more, 'Výrazy, lokalita, aukce a popisy');
+  hint('#more-hint', more, 'Weby, lokalita, výrazy, aukce a uložená hledání');
 }
 function restoreFilters(data) {
   const fields = { prompt:'prompt', condition:'condition', minPrice:'min-price', maxPrice:'max-price', location:'location', region:'region', pages:'pages', detailLimit:'detail-limit', usdRate:'usd-rate', eurRate:'eur-rate', gbpRate:'gbp-rate' };
   // Searches saved before the category rework used auto, all, graphics or consoles.
   const category = data.category === 'graphics' ? 'gpu' : data.category;
   if (componentKinds.includes(category)) { $('#category').value = 'components'; $('#component').value = category; }
-  else $('#category').value = ['laptops','desktops','phones'].includes(category) ? category : 'laptops';
-  applyCategory(data.brand ?? '');
+  else $('#category').value = ['laptops','desktops','minipc','phones'].includes(category) ? category : 'laptops';
+  $('#brand').value = '';
+  applyCategory();
   $('#detail-limit').value = data.detailLimit ?? 60;
-  for (const [key,id,fallback] of [['cpu','cpu',''],['gpu','gpu',''],['minRamGb','min-ram',''],['minStorageGb','min-storage',''],['minVramGb','min-vram',''],['targetProfit','target-profit',0],['priceLookupLimit','price-lookup-limit',30]]) $(`#${id}`).value = data[key] ?? fallback;
+  for (const [key,id,fallback] of [['targetProfit','target-profit',0],['priceLookupLimit','price-lookup-limit',30]]) $(`#${id}`).value = data[key] ?? fallback;
+  for (const [key,id] of deviceFields) { $(`#${id}`).value = data[key] ?? ''; if (id === 'brand') applyPhoneChips(); }
   for (const [key,id] of partFields) $(`#${id}`).value = data.part?.[key] ?? '';
   $('#unknown-specs').checked = data.includeUnknownSpecs ?? false;
   $('#lookup-prices').checked = data.lookupNewPrices ?? true;
@@ -188,19 +210,26 @@ function hardwareHtml(item) {
   if (!item.specs) return '';
   const specs = item.specs, gb = value => value == null ? null : `${value} GB`;
   const unit = (value, suffix) => value == null ? null : `${value}${suffix}`, upper = value => value?.toUpperCase();
-  const partNames = { sata:'SATA 2,5″', nvme:'M.2 NVMe', m2sata:'M.2 SATA', m2:'M.2', nvidia:'NVIDIA', amd:'AMD', intel:'Intel', dimm:'DIMM', sodimm:'SO-DIMM', white:'80 PLUS', bronze:'Bronze', silver:'Silver', gold:'Gold', platinum:'Platinum', titanium:'Titanium', full:'Plně', semi:'Polomodulární', modular:'Modulární', none:'Ne', eatx:'E-ATX', atx:'ATX', matx:'Micro-ATX', itx:'Mini-ITX' };
+  const partNames = { apple:'Apple', qualcomm:'Snapdragon', sata:'SATA 2,5″', nvme:'M.2 NVMe', m2sata:'M.2 SATA', m2:'M.2', nvidia:'NVIDIA', amd:'AMD', intel:'Intel', dimm:'DIMM', sodimm:'SO-DIMM', white:'80 PLUS', bronze:'Bronze', silver:'Silver', gold:'Gold', platinum:'Platinum', titanium:'Titanium', full:'Plně', semi:'Polomodulární', modular:'Modulární', none:'Ne', eatx:'E-ATX', atx:'ATX', matx:'Micro-ATX', itx:'Mini-ITX' };
   const label = value => partNames[value] ?? value;
+  const brand = config.partBrands?.[specs.kind]?.find(([id]) => id === specs.brand)?.[1] ?? null;
+  const pcie = unit(specs.pcie, '.0');
+  const memory = specs.ramGb == null ? null : `${specs.ramGb} GB${specs.ramType ? ` ${specs.ramType.toUpperCase()}` : ''}`;
+  const disk = specs.storageGb == null ? null : `${specs.storageGb} GB ${{ hdd:'HDD', sata:'SATA SSD', m2:'M.2 SSD' }[specs.diskType] ?? specs.storageType ?? ''}`.trim();
+  const chips = { apple:'Apple A', tensor:'Tensor', snapdragon:'Snapdragon', exynos:'Exynos', dimensity:'Dimensity', helio:'Helio', kirin:'Kirin', unisoc:'Unisoc' };
   const parts = {
-    ssd: [['Rozhraní',label(specs.interface)],['Kapacita',gb(specs.capacityGb)],['Čtení',unit(specs.readMbs,' MB/s')],['Výdrž',unit(specs.tbw,' TBW')],['Zdraví',unit(specs.healthPct,' %')]],
-    gpu: [['Čip',label(specs.chip)],['VRAM',gb(specs.vramGb)]],
-    cpu: [['Výrobce',label(specs.chip)],['Patice',specs.socket],['Jádra',specs.cores]],
-    ram: [['Typ',upper(specs.memType)],['Provedení',label(specs.form)],['Kapacita',gb(specs.capacityGb)],['Frekvence',unit(specs.mhz,' MHz')]],
-    psu: [['Výkon',unit(specs.watts,' W')],['Certifikace',label(specs.efficiency)],['Modulární',label(specs.modular)]],
-    mb: [['Patice',specs.socket],['Paměť',upper(specs.memType)],['Formát',label(specs.form)]],
+    ssd: [['Značka',brand],['Rozhraní',label(specs.interface)],['PCIe',pcie],['Kapacita',gb(specs.capacityGb)],['Čtení',unit(specs.readMbs,' MB/s')],['Výdrž',unit(specs.tbw,' TBW')],['Zdraví',unit(specs.healthPct,' %')]],
+    gpu: [['Značka',label(specs.chip)],['VRAM',gb(specs.vramGb)],['PCIe',pcie]],
+    cpu: [['Značka',label(specs.chip)],['Patice',specs.socket],['Jádra',specs.cores]],
+    ram: [['Značka',brand],['Typ',upper(specs.memType)],['Provedení',label(specs.form)],['Kapacita',gb(specs.capacityGb)],['Frekvence',unit(specs.mhz,' MHz')]],
+    psu: [['Značka',brand],['Výkon',unit(specs.watts,' W')],['Certifikace',label(specs.efficiency)],['Modulární',label(specs.modular)]],
+    mb: [['Značka',brand],['Patice',specs.socket],['Paměť',upper(specs.memType)],['Formát',label(specs.form)],['M.2 sloty',specs.m2Slots],['PCIe',pcie]],
+    case: [['Značka',brand]],
+    cooling: [['Značka',brand],['Typ',{ air:'Vzduchové', liquid:'Vodní · AIO' }[specs.type]]],
   };
-  const rows = parts[specs.kind] ?? (specs.kind === 'phone' ? [['Výrobce',specs.brand],['RAM',gb(specs.ramGb)],['Úložiště',gb(specs.storageGb)]]
-    : item.category === 'desktops' ? [['CPU',specs.cpu],['GPU',specs.gpu],['RAM',gb(specs.ramGb)],['Disk',specs.storageGb == null ? null : `${specs.storageGb} GB ${specs.storageType ?? ''}`]]
-    : [['Model',specs.model || specs.sku],['CPU',specs.cpu],['GPU',specs.gpu],['VRAM',gb(specs.vramGb)],['RAM',gb(specs.ramGb)],['Disk',specs.storageGb == null ? null : `${specs.storageGb} GB ${specs.storageType ?? ''}`]]);
+  const rows = parts[specs.kind] ?? (specs.kind === 'phone' ? [['Značka',specs.brand],['OS',{ ios:'iOS', android:'Android' }[specs.os]],['Procesor',chips[specs.chip]],['RAM',gb(specs.ramGb)],['Úložiště',gb(specs.storageGb)]]
+    : item.category === 'laptops' ? [['Model',specs.model || specs.sku],['CPU',specs.cpu ?? label(specs.cpuVendor)],['GPU',specs.gpu ?? label(specs.gpuVendor)],['RAM',memory],['Disk',disk]]
+    : [['CPU',specs.cpu ?? label(specs.cpuVendor)],['GPU',specs.gpu ?? label(specs.gpuVendor)],['RAM',memory],['Disk',disk]]);
   return `<dl class="specs">${rows.map(([label,value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value ?? 'Neznámé')}</dd></div>`).join('')}</dl>${specs.ambiguous?.length ? '<p class="price-note">Některé údaje v popisu si odporují nebo uvádějí více variant; zůstávají neznámé.</p>' : ''}`;
 }
 
@@ -345,7 +374,7 @@ $('#search-form').addEventListener('submit', async event => {
   event.preventDefault(); showError('');
   const data = filters(); displayedLimit = 100;
   if (!data.sources.length) return showError('Vyber alespoň jeden web.');
-  if (data.lookupNewPrices && !data.priceSources.length) { document.querySelector('.advanced').open = true; return showError('Vyber alespoň jeden obchod pro cenu nového kusu.'); }
+  if (data.lookupNewPrices && !data.priceSources.length) { $('#more-filters').open = true; return showError('Vyber alespoň jeden obchod pro cenu nového kusu.'); }
   if (!data.priceSources.length) data.priceSources = ['mironet','k24'];
   if (data.minPrice !== null && data.maxPrice !== null && data.minPrice > data.maxPrice) return showError('Cena od nesmí být vyšší než cena do.');
   $('#search-button').disabled = true; savedView = false; currentSource = 'all';
@@ -357,6 +386,7 @@ $('#cancel-button').addEventListener('click', async () => { if (!job) return; tr
 $('#source-tabs').addEventListener('click', event => { const tab = event.target.closest('[data-source]'); if (!tab) return; currentSource = tab.dataset.source; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === tab)); renderItems(); });
 $('#category').addEventListener('change', () => applyCategory());
 $('#component').addEventListener('change', () => applyCategory());
+$('#brand').addEventListener('change', applyPhoneChips);
 $('#search-form').addEventListener('input', showActiveFilters);
 $('#search-form').addEventListener('change', showActiveFilters);
 $('#sort').addEventListener('change', renderItems);

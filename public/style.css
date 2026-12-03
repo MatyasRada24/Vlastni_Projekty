@@ -110,6 +110,26 @@ h1 span{color:var(--muted);font-weight:500}
 .retailer-select{border:0;border-top:1px dashed var(--line-strong);padding:16px 0 0;margin:18px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
 .retailer-select legend{float:left;padding:0;margin-right:4px;font-size:13px;font-weight:600;color:var(--ink-2)}
 .scope-note{font-size:13px;line-height:1.6;color:var(--muted);margin:14px 0 0;max-width:100ch;text-wrap:pretty}
+/* Tři části formuláře: co hledáš, parametry, další filtry */
+.form-part{padding:22px 28px 24px;border-top:1px solid var(--line)}
+.form-part:first-child{border-top:0}
+#parameters{background:var(--surface-2)}
+.part-heading,.more-part>summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.part-heading h2,.more-part>summary h2{font-family:var(--display);font-size:20px;font-weight:650;letter-spacing:-.02em;margin:0;color:var(--ink)}
+.part-heading .summary-hint{flex-basis:100%;margin-left:42px}
+.part-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:18px}
+.model-field{grid-column:1/-1}
+.model-field input{font-size:17px;min-height:50px}
+.part-bottom{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;margin-top:18px}
+.more-part>summary{list-style:none;cursor:pointer}
+.more-part>summary::-webkit-details-marker{display:none}
+.more-part>summary::after{content:'';width:8px;height:8px;margin:0 4px 4px auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .25s}
+.more-part[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.more-part>summary:hover::after{border-color:var(--ink)}
+.saved-row{padding-top:16px;border-top:1px dashed var(--line-strong)}
+.search-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 28px;border-top:1px solid var(--line);background:var(--surface)}
+.search-actions{display:flex;gap:10px}
+.search-actions .secondary{min-height:48px;border-radius:12px}
 
 /* Stavy */
 .error-banner{border:1px solid color-mix(in srgb,var(--loss) 30%,transparent);background:var(--loss-soft);color:var(--loss);padding:14px 18px;border-radius:12px;margin-top:20px;font-size:14px;line-height:1.55}
@@ -350,6 +370,7 @@ dialog code{font-family:var(--mono);background:var(--surface-2);border:1px solid
   main{padding-inline:28px}
   .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
   .advanced-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .part-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .summary-hint{display:none}
   .listing{grid-template-columns:136px minmax(0,1fr) 176px;gap:20px}
   .listing-image{width:136px;height:136px}
@@ -384,6 +405,12 @@ dialog code{font-family:var(--mono);background:var(--surface-2);border:1px solid
   .advanced{padding:16px 18px}
   .advanced>summary{font-size:14px}
   .advanced-grid{grid-template-columns:1fr 1fr;gap:14px}
+  .form-part{padding:18px}
+  .part-grid{grid-template-columns:1fr 1fr;gap:14px}
+  .part-grid>label:first-child{grid-column:1/-1}
+  .part-heading .summary-hint{margin-left:0}
+  .search-bar{padding:14px 18px;flex-direction:column;align-items:stretch}
+  .search-actions .primary,.search-actions .secondary{flex:1}
   .advanced-spacer{display:none}
   .saved-search-label{flex-direction:column!important;align-items:stretch;width:100%}
   .saved-search-label select{width:100%}

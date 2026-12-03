@@ -35,6 +35,7 @@ const accessories = {
   laptops: /(?:nabijeck|adapter|bateri|klavesnic|displej|panty|kryt|obal|pouzdro|dock|charger|keyboard|battery|lcd|screen|motherboard|zakladni desk)/,
   phones: /(?:kryt|obal|pouzdr|tvrzen|ochrann|sklo|folie|nabijeck|nabijec|adapter|kabel|drzak|bateri|displej|lcd|sluchatk|case|cover|charger|screen protector|powerbank|stojan|reproduktor)/,
   desktops: /(?:klavesnic|mys |mysi|monitor|reproduktor|kabel|webkamer|sluchatk|repro)/,
+  minipc: /(?:klavesnic|mys |mysi|monitor|reproduktor|kabel|webkamer|sluchatk|repro|nabijeck|adapter|drzak|vesa)/,
   gpu: /(?:chladic|ventilator|backplate|riser|drzak|kabel|redukce|vodni blok|waterblock|bracket|zdroj)/,
   cpu: /(?:chladic|ventilator|pasta|cooler)/,
 };

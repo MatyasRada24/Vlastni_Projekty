@@ -10,6 +10,7 @@ import { store } from './src/store.js';
 import { createWatcher, watchSchema } from './src/watch.js';
 import { createSellerWatch, sellerInputSchema } from './src/sellers.js';
 import { SourceError } from './src/http.js';
+import { partBrands } from './src/parts.js';
 
 const jobs = new Map();
 const staticFiles = { '/': ['index.html','text/html'], '/app.js': ['app.js','text/javascript'], '/pricing.js':['pricing.js','text/javascript'], '/style.css': ['style.css','text/css'], '/favicon.svg':['favicon.svg','image/svg+xml'], '/fonts/fonts.css':['fonts/fonts.css','text/css'] };
@@ -52,6 +53,7 @@ export function createServer() {
         priceSources:Object.values(priceRetailers).map(({id,name}) => ({id,name})),
         ebayConfigured: Boolean(process.env.EBAY_ACCESS_TOKEN || (process.env.EBAY_CLIENT_ID && process.env.EBAY_CLIENT_SECRET)),
         categories: Object.entries(categories).map(([id, { label, group }]) => ({ id, label, group: group ?? null })),
+        partBrands: Object.fromEntries(Object.entries(partBrands).map(([kind, list]) => [kind, list.map(([id, label]) => [id, label])])),
       });
       if (path === '/api/watch' && req.method === 'GET') return send(200, await watcher.status());
       if (path === '/api/watch' && req.method === 'POST') {

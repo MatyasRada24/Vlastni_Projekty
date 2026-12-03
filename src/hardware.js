@@ -221,8 +221,26 @@ function extract(rawTitle, rawDescription) {
   // Every MacBook since 2016 ships with an SSD; older HDD models state it explicitly.
   if (result.brand === 'APPLE' && result.storageGb != null && !result.storageType && !ambiguous.includes('storageType')) result.storageType = 'SSD';
   result.vramGb = vramOf(title, description, result);
+  Object.assign(result, computerKinds(title, description, result));
   result.ambiguous = ambiguous;
   return result;
+}
+
+// One value from the title, else from the description; several different values leave it unknown.
+const firstOf = (texts, read) => { for (const text of texts) { const found = [...new Set(read(text).filter(Boolean))]; if (found.length) return found.length === 1 ? found[0] : null; } return null; };
+const cpuVendorOf = cpu => /^(?:I[3579]-|CORE|CELERON|PENTIUM|XEON)/.test(cpu) ? 'intel' : /^(?:RYZEN|ATHLON)/.test(cpu) ? 'amd' : /^M[1-9]/.test(cpu) ? 'apple' : /^SNAPDRAGON/.test(cpu) ? 'qualcomm' : null;
+const gpuVendorOf = gpu => /^(?:RTX|GTX|MX|[TPA]\d)/.test(gpu) ? 'nvidia' : /^RADEON/.test(gpu) ? 'amd' : /^(?:IRIS|UHD|ARC)/.test(gpu) ? 'intel' : null;
+// Chip makers, memory generation and disk kind for the computer filters.
+function computerKinds(title, description, specs) {
+  const texts = [title, description];
+  const cpuVendor = specs.cpu ? cpuVendorOf(specs.cpu) : specs.brand === 'APPLE' ? 'apple'
+    : firstOf(texts, t => [/\b(?:intel|(?:core )?i[3579]|celeron|pentium|xeon)\b/.test(t) && 'intel', /\b(?:ryzen|athlon|phenom|amd (?:a\d{1,2}|e\d|fx)|[ae]\d{1,2}-\d{4}\w?)\b/.test(t) && 'amd']);
+  const gpuVendor = specs.gpu ? gpuVendorOf(specs.gpu) : firstOf(texts, t => [/\b(?:nvidia|geforce)\b/.test(t) && 'nvidia', /\bradeon\b/.test(t) && 'amd']);
+  // LPDDR5 counts as DDR5; GDDR6 on a graphics card is no system memory (no word boundary before "ddr").
+  const ramType = firstOf(texts, t => [...t.matchAll(/\b(?:lp)?ddr\s*([2-5])x?\b|\bpc([2-5])l?-\d{4,5}\b/g)].map(m => `ddr${m[1] ?? m[2]}`));
+  let diskType = specs.storageType === 'HDD' ? 'hdd' : null;
+  if (specs.storageType === 'SSD') diskType = firstOf(texts, t => [/\b(?:m\.?\s?2|nvme|pcie)\b/.test(t) && 'm2', /\bsata\b/.test(t) && !/\bm\.?\s?2\s+sata\b/.test(t) && 'sata']) ?? (specs.brand === 'APPLE' ? 'm2' : null);
+  return { cpuVendor, gpuVendor, ramType, diskType };
 }
 
 // Notebook GPUs ship with one VRAM size; chips sold with several sizes (RTX 3050, 3080, GTX 1050) stay unknown.
@@ -273,29 +291,32 @@ const phoneCached = memo(key => {
   const tiers = [phoneParts(title), phoneParts(description)];
   // Title first; several values in the deciding text leave the field unknown.
   const pick = key => { for (const tier of tiers) { if (tier[key].length === 1) return tier[key][0]; if (tier[key].length > 1) return null; } return null; };
-  return { kind: 'phone', brand: pick('brand'), ramGb: pick('ram'), storageGb: pick('storage') };
+  const brand = pick('brand');
+  // iPhones run iOS on Apple chips; Pixels from the 6 on use Google Tensor.
+  const chip = firstOf([title, description], t => phoneChips.filter(([, re]) => re.test(t)).map(([id]) => id))
+    ?? (brand === 'APPLE' ? 'apple' : brand === 'GOOGLE' && /\bpixel\s*(?:[6-9]|10)\b/.test(title) ? 'tensor' : null);
+  const os = brand === 'APPLE' ? 'ios' : brand ? 'android' : firstOf([title, description], t => [/\b(?:ios|iphone)\b/.test(t) && 'ios', /\bandroid\b/.test(t) && 'android']);
+  return { kind: 'phone', brand, os, chip, ramGb: pick('ram'), storageGb: pick('storage') };
 }, 10000);
+const phoneChips = [['apple',/\b(?:a1\d\s*(?:bionic|pro)|bionic)\b/], ['tensor',/\btensor\b/], ['snapdragon',/\bsnapdragon\b/], ['exynos',/\bexynos\b/], ['dimensity',/\bdimensity\b/], ['helio',/\bhelio\b/], ['kirin',/\bkirin\b/], ['unisoc',/\b(?:unisoc|spreadtrum)\b/]];
 export const extractPhone = item => ({ ...phoneCached(`${item.title ?? ''}\u0000${item.description ?? ''}`) });
 
 // Parameters the form offers per category. Components have their own parameters in parts.js.
-const filterKeys = { laptops: ['brand','ramGb','storageGb','vramGb'], desktops: ['cpu','gpu','ramGb','storageGb'], phones: ['brand','ramGb','storageGb'] };
-export const specsFor = (item, category) => category === 'phones' ? extractPhone(item) : category === 'laptops' || category === 'desktops' ? extractHardware(item) : null;
+const computerKeys = ['cpuVendor','gpuVendor','ramGb','ramType','storageGb','diskType'];
+const filterKeys = { laptops: computerKeys, desktops: computerKeys, minipc: computerKeys, phones: ['brand','os','chip','ramGb','storageGb'] };
+const computers = new Set(['laptops','desktops','minipc']);
+export const specsFor = (item, category) => category === 'phones' ? extractPhone(item) : computers.has(category) ? extractHardware(item) : null;
 
+// Each filter: the specs key it checks, the wanted value, and whether it is a minimum.
+const checks = filters => [['brand',filters.brand], ['os',filters.phoneOs], ['chip',filters.phoneChip], ['cpuVendor',filters.cpuVendor], ['gpuVendor',filters.gpuVendor],
+  ['ramType',filters.ramType], ['diskType',filters.diskType], ['ramGb',filters.minRamGb,true], ['storageGb',filters.minStorageGb,true]];
 export function hardwareMatches(specs, filters, category) {
-  const active = new Set(category ? filterKeys[category] ?? [] : ['brand','cpu','gpu','ramGb','storageGb','vramGb']);
+  const active = new Set(filterKeys[category] ?? []);
   if (!active.size || !specs) return true;
-  const unknown = () => filters.includeUnknownSpecs;
-  if (active.has('brand') && filters.brand) {
-    if (!specs.brand) { if (!unknown()) return false; }
-    else if (canonical(specs.brand) !== canonical(filters.brand)) return false;
-  }
-  for (const key of ['cpu','gpu']) if (active.has(key) && filters[key]) {
-    if (!specs[key]) { if (!unknown()) return false; }
-    else if (!canonical(specs[key]).includes(canonical(filters[key]))) return false;
-  }
-  for (const [key,min] of [['ramGb',filters.minRamGb],['storageGb',filters.minStorageGb],['vramGb',filters.minVramGb]]) if (active.has(key) && min != null) {
-    if (specs[key] == null) { if (!unknown()) return false; }
-    else if (specs[key] < min) return false;
+  for (const [key, wanted, minimum] of checks(filters)) {
+    if (!active.has(key) || wanted == null || wanted === '') continue;
+    if (specs[key] == null) { if (!filters.includeUnknownSpecs) return false; }
+    else if (minimum ? specs[key] < wanted : canonical(specs[key]) !== canonical(wanted)) return false;
   }
   return true;
 }
