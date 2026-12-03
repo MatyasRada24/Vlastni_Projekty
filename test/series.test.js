@@ -41,3 +41,14 @@ test('Series filters for computers and components', () => {
   assert.ok(partMatches(cpu, { series: 'r9' }, 'cpu', false));
   assert.equal(partMatches(extractPart({ title: 'MSI GeForce RTX 3060 12GB', description: '' }, 'gpu'), { series: 'rtx40' }, 'gpu', true), false);
 });
+
+test('An exact CPU or GPU model, typed as people write it', () => {
+  const pc = title => extractHardware({ title, description: '' });
+  const f = searchSchema.parse({ sources: ['bazos'], category: 'desktops', cpuModel: 'i5 - 10400', gpuModel: 'RX 6800' });
+  assert.ok(hardwareMatches(pc('PC Intel i5-10400F, RX 6800 16GB'), f, 'desktops'), 'the F suffix is the same chip');
+  assert.equal(hardwareMatches(pc('PC Intel i5-10500, RX 6800 16GB'), f, 'desktops'), false);
+  assert.equal(hardwareMatches(pc('PC Intel i5-10400, Radeon RX 6800 XT'), f, 'desktops'), false, 'the XT is another card');
+  assert.ok(partMatches(extractPart({ title: 'GeForce RTX 3060 Ti 8GB', description: '' }, 'gpu'), { model: 'rtx 3060 ti' }, 'gpu', false));
+  assert.equal(partMatches(extractPart({ title: 'GeForce RTX 3060 Ti 8GB', description: '' }, 'gpu'), { model: 'RTX 3060' }, 'gpu', false), false);
+  assert.ok(partMatches(extractPart({ title: 'AMD Ryzen 5 5600X', description: '' }, 'cpu'), { model: 'Ryzen 5 5600' }, 'cpu', false));
+});

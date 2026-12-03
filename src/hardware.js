@@ -249,16 +249,27 @@ function computerKinds(title, description, specs) {
 
 // Series the form offers per chip maker: [id, label].
 export const cpuSeries = {
-  intel: [['i3','Core i3 · Core 3'],['i5','Core i5 · Core 5'],['i7','Core i7 · Core 7'],['i9','Core i9'],['ultra5','Core Ultra 5'],['ultra7','Core Ultra 7'],['ultra9','Core Ultra 9'],['celeron','Celeron · Pentium'],['xeon','Xeon']],
+  intel: [['i3','Core i3'],['i5','Core i5'],['i7','Core i7'],['i9','Core i9'],['ultra5','Core Ultra 5'],['ultra7','Core Ultra 7'],['ultra9','Core Ultra 9'],['celeron','Celeron / Pentium'],['xeon','Xeon']],
   amd: [['r3','Ryzen 3'],['r5','Ryzen 5'],['r7','Ryzen 7'],['r9','Ryzen 9'],['ai5','Ryzen AI 5'],['ai7','Ryzen AI 7'],['ai9','Ryzen AI 9'],['aimax','Ryzen AI Max'],['athlon','Athlon']],
   apple: [['m1','M1'],['m2','M2'],['m3','M3'],['m4','M4'],['m5','M5']],
   qualcomm: [['xplus','Snapdragon X Plus'],['xelite','Snapdragon X Elite']],
 };
 export const gpuSeries = {
-  nvidia: [['rtx50','RTX 50'],['rtx40','RTX 40'],['rtx30','RTX 30'],['rtx20','RTX 20'],['gtx16','GTX 16'],['gtx10','GTX 10'],['gtxold','GTX 900 a starší'],['mx','MX (notebooky)'],['nvpro','Quadro · RTX A / Pro']],
-  amd: [['rx9000','RX 9000'],['rx7000','RX 7000'],['rx6000','RX 6000'],['rx5000','RX 5000'],['rx500','RX 400 · 500'],['vega','Vega 56 · 64'],['amdigpu','Integrovaná Radeon'],['amdpro','Radeon Pro']],
-  intel: [['arcb','Arc B'],['arca','Arc A'],['arcigpu','Integrovaná Arc'],['iris','Iris Xe · Plus'],['uhd','UHD Graphics']],
+  nvidia: [['rtx50','RTX 50'],['rtx40','RTX 40'],['rtx30','RTX 30'],['rtx20','RTX 20'],['gtx16','GTX 16'],['gtx10','GTX 10'],['gtxold','GTX 900 a starší'],['mx','MX (notebooky)'],['nvpro','Quadro / RTX A']],
+  amd: [['rx9000','RX 9000'],['rx7000','RX 7000'],['rx6000','RX 6000'],['rx5000','RX 5000'],['rx500','RX 400 / 500'],['vega','Vega 56 / 64'],['amdigpu','Integrovaná Radeon'],['amdpro','Radeon Pro']],
+  intel: [['arcb','Arc B'],['arca','Arc A'],['arcigpu','Integrovaná Arc'],['iris','Iris Xe'],['uhd','UHD Graphics']],
 };
+// A typed model ("i5 - 10400", "RX 6800") is read like a listing. A CPU may carry a letter suffix
+// (i5-10400 matches i5-10400F); a GPU must be the same card (RX 6800 is no RX 6800 XT).
+const wantedChips = new Map();
+export function chipMatches(kind, wanted, found) {
+  const key = `${kind} ${wanted}`;
+  if (!wantedChips.has(key)) wantedChips.set(key, collect(prepare(wanted), kind === 'cpu' ? [...cpuPatterns, appleCpu] : gpuPatterns)[0] ?? null);
+  const parsed = wantedChips.get(key), want = canonical(parsed ?? wanted), have = canonical(found);
+  if (!want) return true;
+  if (!parsed) return have.includes(want);
+  return kind === 'gpu' ? have === want : have.startsWith(want) && /^[a-z]*$/.test(have.slice(want.length));
+}
 export const seriesIds = list => Object.values(list).flat().map(([id]) => id);
 
 // "I7-8550U" → i7, "CORE ULTRA 7 155H" → ultra7, "RYZEN AI MAX+ 395" → aimax; Intel's "Core 5 120U" is the i5 tier.
@@ -360,13 +371,13 @@ const phoneChips = [['apple',/\b(?:a1\d\s*(?:bionic|pro)|bionic)\b/], ['tensor',
 export const extractPhone = item => ({ ...phoneCached(`${item.title ?? ''}\u0000${item.description ?? ''}`) });
 
 // Parameters the form offers per category. Components have their own parameters in parts.js.
-const computerKeys = ['cpuVendor','cpuSeries','gpuVendor','gpuSeries','ramGb','ramType','storageGb','diskType'];
+const computerKeys = ['cpuVendor','cpuSeries','cpu','gpuVendor','gpuSeries','gpu','ramGb','ramType','storageGb','diskType'];
 const filterKeys = { laptops: computerKeys, desktops: computerKeys, minipc: computerKeys, phones: ['brand','os','chip','ramGb','storageGb'] };
 const computers = new Set(['laptops','desktops','minipc']);
 export const specsFor = (item, category) => category === 'phones' ? extractPhone(item) : computers.has(category) ? extractHardware(item) : null;
 
 // Each filter: the specs key it checks, the wanted value, and whether it is a minimum.
-const checks = filters => [['brand',filters.brand], ['os',filters.phoneOs], ['chip',filters.phoneChip], ['cpuVendor',filters.cpuVendor], ['cpuSeries',filters.cpuSeries], ['gpuVendor',filters.gpuVendor], ['gpuSeries',filters.gpuSeries],
+const checks = filters => [['brand',filters.brand], ['os',filters.phoneOs], ['chip',filters.phoneChip], ['cpuVendor',filters.cpuVendor], ['cpuSeries',filters.cpuSeries], ['cpu',filters.cpuModel], ['gpuVendor',filters.gpuVendor], ['gpuSeries',filters.gpuSeries], ['gpu',filters.gpuModel],
   ['ramType',filters.ramType], ['diskType',filters.diskType], ['ramGb',filters.minRamGb,true], ['storageGb',filters.minStorageGb,true]];
 export function hardwareMatches(specs, filters, category) {
   const active = new Set(filterKeys[category] ?? []);
@@ -374,7 +385,7 @@ export function hardwareMatches(specs, filters, category) {
   for (const [key, wanted, minimum] of checks(filters)) {
     if (!active.has(key) || wanted == null || wanted === '') continue;
     if (specs[key] == null) { if (!filters.includeUnknownSpecs) return false; }
-    else if (minimum ? specs[key] < wanted : canonical(specs[key]) !== canonical(wanted)) return false;
+    else if (minimum ? specs[key] < wanted : key === 'cpu' || key === 'gpu' ? !chipMatches(key, wanted, specs[key]) : canonical(specs[key]) !== canonical(wanted)) return false;
   }
   return true;
 }

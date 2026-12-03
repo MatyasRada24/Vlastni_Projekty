@@ -53,12 +53,12 @@ const brandChips = { APPLE:['apple'], GOOGLE:['tensor'], SAMSUNG:['exynos','snap
 // Listings write 1 TB as 1000 GB, so the terabyte steps are decimal.
 const memorySteps = { computer: { ram:[8,16,32,64,128], storage:[256,512,1000,2000,4000] }, phones: { ram:[4,6,8,12,16], storage:[64,128,256,512,1000] } };
 const parameterTexts = {
-  desktops: ['Parametry stolního PC', 'Procesor a jeho řada, grafika, RAM a disk'],
-  minipc: ['Parametry mini PC', 'Procesor a jeho řada, grafika, RAM a disk'],
-  laptops: ['Parametry notebooku', 'Procesor a jeho řada, grafika, RAM a disk'],
+  desktops: ['Parametry stolního PC', 'Procesor a grafika (výrobce, řada, model), RAM a disk'],
+  minipc: ['Parametry mini PC', 'Procesor a grafika (výrobce, řada, model), RAM a disk'],
+  laptops: ['Parametry notebooku', 'Procesor a grafika (výrobce, řada, model), RAM a disk'],
   phones: ['Parametry telefonu', 'Značka, OS, procesor, RAM a úložiště'],
-  cpu: ['Parametry procesoru', 'Značka, řada, patice a počet jader'],
-  gpu: ['Parametry grafické karty', 'Značka, řada, VRAM a PCIe'],
+  cpu: ['Parametry procesoru', 'Značka, řada, model, patice a počet jader'],
+  gpu: ['Parametry grafické karty', 'Značka, řada, model, VRAM a PCIe'],
   ram: ['Parametry RAM', 'Značka, typ, provedení, kapacita a frekvence'],
   ssd: ['Parametry SSD', 'Značka, rozhraní, PCIe, kapacita, rychlost, výdrž a zdraví'],
   case: ['Parametry PC skříně', 'Značka'],
@@ -68,11 +68,11 @@ const parameterTexts = {
 };
 // Parameters: [filter key, field id, number or select, label in the "Aktivní:" summary].
 const deviceFields = [
-  ['brand','brand','select','Značka'], ['phoneOs','phone-os','select','OS'], ['phoneChip','phone-chip','select','Procesor'], ['cpuVendor','cpu-vendor','select','Procesor'], ['cpuSeries','cpu-series','select',''], ['gpuVendor','gpu-vendor','select','Grafika'], ['gpuSeries','gpu-series','select',''],
+  ['brand','brand','select','Značka'], ['phoneOs','phone-os','select','OS'], ['phoneChip','phone-chip','select','Procesor'], ['cpuVendor','cpu-vendor','select','Procesor'], ['cpuSeries','cpu-series','select',''], ['cpuModel','cpu-model','text','CPU {}'], ['gpuVendor','gpu-vendor','select','Grafika'], ['gpuSeries','gpu-series','select',''], ['gpuModel','gpu-model','text','GPU {}'],
   ['minRamGb','min-ram','number','RAM ≥ {}'], ['ramType','ram-type','select','RAM'], ['minStorageGb','min-storage','number','Disk ≥ {}'], ['diskType','disk-type','select','Disk'],
 ];
 const partFields = [
-  ['chip','part-chip','select','Značka'], ['series','part-series','select',''], ['brand','part-brand','select','Značka'], ['interface','part-interface','select','Rozhraní'], ['minCapacityGb','part-capacity','number','Kapacita ≥ {} GB'], ['minReadMbs','part-read','number','Čtení ≥ {} MB/s'],
+  ['chip','part-chip','select','Značka'], ['series','part-series','select',''], ['model','part-model','text','Model {}'], ['brand','part-brand','select','Značka'], ['interface','part-interface','select','Rozhraní'], ['minCapacityGb','part-capacity','number','Kapacita ≥ {} GB'], ['minReadMbs','part-read','number','Čtení ≥ {} MB/s'],
   ['minTbw','part-tbw','number','Výdrž ≥ {} TBW'], ['minHealth','part-health','number','Zdraví ≥ {} %'], ['minVramGb','part-vram','number','VRAM ≥ {} GB'],
   ['socket','part-socket','select','Patice'], ['minCores','part-cores','number','Jader ≥ {}'], ['memType','part-mem','select','Paměť'], ['ramForm','part-ram-form','select','Provedení'],
   ['minMhz','part-mhz','number','≥ {} MHz'], ['minWatts','part-watts','number','Výkon ≥ {} W'], ['efficiency','part-efficiency','select','Certifikace'], ['modular','part-modular','select','Modularita'],
@@ -102,6 +102,7 @@ function applyCategory() {
   const category = $('#category').value;
   const kind = category === 'components' ? $('#component').value : null;
   document.querySelectorAll('[data-for]').forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(category); });
+  $('.hardware-filters').classList.toggle('computer-grid', ['desktops','minipc','laptops'].includes(category));
   document.querySelectorAll('[data-kind]').forEach(el => { el.hidden = !el.dataset.kind.split(' ').includes(kind); });
   $('#parameters-title').textContent = (parameterTexts[kind ?? category] ?? parameterTexts.laptops)[0];
   const steps = memorySteps[category === 'phones' ? 'phones' : 'computer'], size = gb => gb >= 1000 ? `${gb / 1000} TB` : `${gb} GB`;
@@ -112,6 +113,7 @@ function applyCategory() {
   fillSelect('#brand', 'Všechny značky', phoneBrands);
   applyPhoneChips();
   applySeries();
+  $('#part-model').placeholder = kind === 'gpu' ? 'Např. RX 6800' : 'Např. i5-10400';
   fillSelect('#part-brand', 'Všechny', config.partBrands?.[kind] ?? []);
   showActiveFilters();
 }
@@ -241,8 +243,8 @@ function hardwareHtml(item) {
   const chips = { apple:'Apple A', tensor:'Tensor', snapdragon:'Snapdragon', exynos:'Exynos', dimensity:'Dimensity', helio:'Helio', kirin:'Kirin', unisoc:'Unisoc' };
   const parts = {
     ssd: [['Značka',brand],['Rozhraní',label(specs.interface)],['PCIe',pcie],['Kapacita',gb(specs.capacityGb)],['Čtení',unit(specs.readMbs,' MB/s')],['Výdrž',unit(specs.tbw,' TBW')],['Zdraví',unit(specs.healthPct,' %')]],
-    gpu: [['Značka',label(specs.chip)],['Řada',seriesName(config.gpuSeries, specs.series)],['VRAM',gb(specs.vramGb)],['PCIe',pcie]],
-    cpu: [['Značka',label(specs.chip)],['Řada',seriesName(config.cpuSeries, specs.series)],['Patice',specs.socket],['Jádra',specs.cores]],
+    gpu: [['Značka',label(specs.chip)],['Řada',seriesName(config.gpuSeries, specs.series)],['Model',specs.model],['VRAM',gb(specs.vramGb)],['PCIe',pcie]],
+    cpu: [['Značka',label(specs.chip)],['Řada',seriesName(config.cpuSeries, specs.series)],['Model',specs.model],['Patice',specs.socket],['Jádra',specs.cores]],
     ram: [['Značka',brand],['Typ',upper(specs.memType)],['Provedení',label(specs.form)],['Kapacita',gb(specs.capacityGb)],['Frekvence',unit(specs.mhz,' MHz')]],
     psu: [['Značka',brand],['Výkon',unit(specs.watts,' W')],['Certifikace',label(specs.efficiency)],['Modulární',label(specs.modular)]],
     mb: [['Značka',brand],['Patice',specs.socket],['Paměť',upper(specs.memType)],['Formát',label(specs.form)],['M.2 sloty',specs.m2Slots],['PCIe',pcie]],
