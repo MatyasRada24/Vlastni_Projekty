@@ -283,7 +283,7 @@ export function cpuSeriesOf(cpu) {
   if (/^(?:CELERON|PENTIUM)/.test(cpu)) return 'celeron';
   if (/^XEON/.test(cpu)) return 'xeon';
   if (/^ATHLON/.test(cpu)) return 'athlon';
-  if ((m = cpu.match(/^M([1-5])\b/))) return `m${m[1]}`;
+  if ((m = cpu.match(/^M([1-6])\b/))) return `m${m[1]}`;
   if (/^SNAPDRAGON X ELITE/.test(cpu)) return 'xelite';
   if (/^SNAPDRAGON X PLUS/.test(cpu)) return 'xplus';
   return null;
