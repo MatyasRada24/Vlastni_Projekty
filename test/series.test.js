@@ -52,3 +52,9 @@ test('An exact CPU or GPU model, typed as people write it', () => {
   assert.equal(partMatches(extractPart({ title: 'GeForce RTX 3060 Ti 8GB', description: '' }, 'gpu'), { model: 'RTX 3060' }, 'gpu', false), false);
   assert.ok(partMatches(extractPart({ title: 'AMD Ryzen 5 5600X', description: '' }, 'cpu'), { model: 'Ryzen 5 5600' }, 'cpu', false));
 });
+
+test('Mac mini, iMac and Mac Studio are Apple computers with M chips up to M6', () => {
+  assert.deepEqual(series('Mac mini M6 16GB 512GB'), ['m6', null]);
+  assert.deepEqual(series('iMac 24 M3'), ['m3', null]);
+  assert.deepEqual(series('Lenovo M2 SSD i5'), ['i5', null], 'an M.2 disk is no Apple chip');
+});

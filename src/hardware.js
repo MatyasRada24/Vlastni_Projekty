@@ -68,7 +68,7 @@ const brands = /\b(lenovo|asus|acer|msi|dell|hp|apple|gigabyte|razer|fujitsu|tos
 const families = [
   ['LENOVO',/\b(?:thinkpad|legion|ideapad|yoga|loq|thinkbook)\b/], ['HP',/\b(?:omen|victus|pavilion|elitebook|probook|zbook|envy|spectre)\b/],
   ['ASUS',/\b(?:zenbook|vivobook|rog|tuf|expertbook|zephyrus|strix)\b/], ['ACER',/\b(?:nitro|predator|aspire|swift|travelmate|extensa)\b/],
-  ['DELL',/\b(?:latitude|inspiron|xps|precision|vostro|alienware)\b/], ['APPLE',/\bmacbook\b/], ['MSI',/\b(?:katana|vector|raider|stealth|titan|cyborg|crosshair)\b/],
+  ['DELL',/\b(?:latitude|inspiron|xps|precision|vostro|alienware)\b/], ['APPLE',/\b(?:macbook|imac|mac\s?(?:mini|studio|pro))\b/], ['MSI',/\b(?:katana|vector|raider|stealth|titan|cyborg|crosshair)\b/],
 ];
 
 const labels = [
@@ -195,7 +195,7 @@ export function extractHardware(item) {
 
 function extract(rawTitle, rawDescription) {
   const title = prepare(rawTitle), description = prepare(rawDescription);
-  const apple = /\b(?:apple|macbook)\b/.test(`${title} ${description}`);
+  const apple = /\b(?:apple|macbook|imac|mac\s?(?:mini|studio|pro))\b/.test(`${title} ${description}`);
   const tiers = [labelled(`${title}. ${description}`, apple), freeText(title, {title:true, apple}), freeText(description, {apple})];
   const result = {}, ambiguous = [];
   for (const key of keys) {
