@@ -251,7 +251,7 @@ function computerKinds(title, description, specs) {
 export const cpuSeries = {
   intel: [['i3','Core i3'],['i5','Core i5'],['i7','Core i7'],['i9','Core i9'],['ultra5','Core Ultra 5'],['ultra7','Core Ultra 7'],['ultra9','Core Ultra 9'],['celeron','Celeron / Pentium'],['xeon','Xeon']],
   amd: [['r3','Ryzen 3'],['r5','Ryzen 5'],['r7','Ryzen 7'],['r9','Ryzen 9'],['ai5','Ryzen AI 5'],['ai7','Ryzen AI 7'],['ai9','Ryzen AI 9'],['aimax','Ryzen AI Max'],['athlon','Athlon']],
-  apple: [['m1','M1'],['m2','M2'],['m3','M3'],['m4','M4'],['m5','M5']],
+  apple: [['m1','M1'],['m2','M2'],['m3','M3'],['m4','M4'],['m5','M5'],['m6','M6']],
   qualcomm: [['xplus','Snapdragon X Plus'],['xelite','Snapdragon X Elite']],
 };
 export const gpuSeries = {
