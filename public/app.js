@@ -112,6 +112,7 @@ function applyCategory() {
   fillSelect('#min-storage', 'Jakákoli', steps.storage.map(gb => [gb, size(gb)]));
   fillSelect('#brand', 'Všechny značky', phoneBrands);
   applyPhoneChips();
+  applyMakers(category, kind);
   applySeries();
   $('#part-model').placeholder = kind === 'gpu' ? 'Např. RX 6800' : 'Např. i5-10400';
   fillSelect('#part-brand', 'Všechny', config.partBrands?.[kind] ?? []);
@@ -122,24 +123,25 @@ function applyPhoneChips() {
   const own = brandChips[$('#brand').value] ?? [];
   fillSelect('#phone-chip', 'Jakýkoli', [...own.map(id => phoneChips.find(([chip]) => chip === id)), ...phoneChips.filter(([id]) => !own.includes(id))]);
 }
-// Series follow the chosen chip maker; with no maker every series is listed, grouped by maker.
-const makerNames = { intel:'Intel', amd:'AMD', apple:'Apple', qualcomm:'Qualcomm', nvidia:'NVIDIA' };
 const seriesTargets = () => [['#cpu-series','#cpu-vendor',config.cpuSeries], ['#gpu-series','#gpu-vendor',config.gpuSeries],
   ['#part-series','#part-chip',{ cpu:config.cpuSeries, gpu:config.gpuSeries }[$('#component').value]]];
+// The series field appears only once a maker is chosen and lists that maker's series alone;
+// it keeps its place in the grid so the processor and graphics rows stay aligned.
 function applySeries() {
   for (const [id, makerId, list = {}] of seriesTargets()) {
-    const keep = $(id).value, maker = $(makerId).value;
-    const groups = maker ? [[maker, list[maker] ?? []]] : Object.entries(list);
-    $(id).innerHTML = '<option value="">Jakákoli</option>' + groups.filter(([,options]) => options.length).map(([vendor, options]) => `<optgroup label="${escapeHtml(makerNames[vendor] ?? vendor)}">${options.map(([value,label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('')}</optgroup>`).join('');
-    $(id).value = groups.some(([,options]) => options.some(([value]) => value === keep)) ? keep : '';
+    const maker = $(makerId).value, options = maker ? list[maker] ?? [] : [];
+    fillSelect(id, 'Jakákoli', options);
+    $(id).closest('label').classList.toggle('needs-maker', !options.length);
   }
 }
-// Picking a series first also picks its maker: "Ryzen 7" means AMD.
-function pickSeriesMaker(event) {
-  const target = seriesTargets().find(([id]) => `#${event.target.id}` === id);
-  if (!target || !event.target.value || $(target[1]).value) return;
-  const maker = Object.entries(target[2] ?? {}).find(([, options]) => options.some(([value]) => value === event.target.value))?.[0];
-  if (maker) { $(target[1]).value = maker; applySeries(); }
+// Makers that do not exist for the chosen goods: Snapdragon desktops, NVIDIA processors.
+function applyMakers(category, kind) {
+  const absent = [['#cpu-vendor','qualcomm',category === 'desktops'], ['#part-chip','nvidia',kind === 'cpu']];
+  for (const [id, value, hide] of absent) {
+    const option = $(id).querySelector(`option[value="${value}"]`);
+    option.hidden = option.disabled = hide;
+    if (hide && $(id).value === value) $(id).value = '';
+  }
 }
 // Sections list the values that currently narrow the search, e.g. "Aktivní: Procesor AMD · RAM ≥ 16 GB".
 function showActiveFilters() {
@@ -412,7 +414,6 @@ $('#category').addEventListener('change', () => applyCategory());
 $('#component').addEventListener('change', () => applyCategory());
 $('#brand').addEventListener('change', applyPhoneChips);
 for (const id of ['#cpu-vendor','#gpu-vendor','#part-chip']) $(id).addEventListener('change', applySeries);
-for (const id of ['#cpu-series','#gpu-series','#part-series']) $(id).addEventListener('change', pickSeriesMaker);
 $('#search-form').addEventListener('input', showActiveFilters);
 $('#search-form').addEventListener('change', showActiveFilters);
 $('#sort').addEventListener('change', renderItems);
