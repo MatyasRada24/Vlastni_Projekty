@@ -9,6 +9,9 @@ export const productGroups = {
   ssd: ['ssd', 'nvme', 'm 2'],
   psu: ['zdroj', 'psu', 'power supply'],
   mb: ['zakladni desk', 'motherboard', 'mainboard', 'deska'],
+  minipc: ['mini pc', 'minipc', 'mini pocitac', 'nuc', 'tiny', 'micro pc', 'mac mini', 'mini desktop', 'usff', 'thin client'],
+  case: ['skrin', 'case', 'pc case', 'midi tower', 'mini tower', 'full tower', 'big tower'],
+  cooling: ['chladic', 'chlazeni', 'cooler', 'ventilator', 'aio', 'vodnik', 'heatsink', 'fan'],
   phones: ['telefon', 'phone', 'iphone', 'smartphone', 'mobil', 'galaxy', 'pixel', 'redmi', 'poco', 'oneplus', 'xiaomi', 'motorola', 'moto g', 'nokia', 'honor', 'huawei', 'oppo', 'realme', 'vivo', 'xperia', 'nothing phone', 'fairphone', 'cat s'],
 };
 export const gamingTerms = ['herni', 'gaming', 'rtx', 'gtx', 'geforce', 'radeon rx', 'legion', 'rog', 'tuf', 'predator', 'nitro', 'alienware', 'victus', 'omen', 'katana', 'sword', 'cyborg', 'stealth', 'raider', 'aorus'];
@@ -22,7 +25,7 @@ export const matchText = value => matchTextOf(String(value ?? ''));
 // Padded haystack and its word list are reused for every term checked against the same listing.
 const padded = memo(text => ` ${matchText(text)} `);
 const words = memo(text => matchText(text).split(' '));
-const stems = new Set(['notebook','laptop','grafick','telefon','herni','pocitac','procesor','pamet','zdroj','zakladni desk','deska']);
+const stems = new Set(['notebook','laptop','grafick','telefon','herni','pocitac','procesor','pamet','zdroj','zakladni desk','deska','skrin','chladic','ventilator']);
 export function hasTerm(text, term) {
   const needle = matchText(term);
   if (!needle) return false;

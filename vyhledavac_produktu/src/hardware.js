@@ -10,6 +10,7 @@ const cpuPatterns = [
   [/\b(?:intel\s+)?(?:core\s+)?(?:ultra\s*(x?)|u(?=[3579]))([3579])\s*[- ]?\s*(\d{3})([a-z]{0,2})\b/g, m => `CORE ULTRA ${m[1] ? 'X' : ''}${m[2]} ${m[3]}${m[4]}`],
   [/\b(?:intel\s+)?core\s+([3579])\s+(\d{3})([a-z]{0,2})\b/g, m => `CORE ${m[1]} ${m[2]}${m[3]}`],
   [/\b(?:intel\s+)?(?:core\s+)?i([3579])\s*[- ]?\s*(\d{4,5}(?:[a-z]{1,2}\d?)?|\d{3}[a-z]{1,2})\b(?!\s*(?:gb|ghz|mhz))/g, m => `I${m[1]}-${m[2]}`],
+  [/\b(?:amd\s+)?ryzen\s+ai\s+max\s*(\+|plus)?\s*(pro\s+)?(\d{3})\b/g, m => `RYZEN AI MAX${m[1] ? '+' : ''} ${m[2] ?? ''}${m[3]}`],
   [/\b(?:amd\s+)?ryzen\s+(ai\s+)?([3579])\s+(pro\s+|hx\s+)?(\d{3,4}[a-z]{0,3})\b/g, m => `RYZEN ${m[1] ? 'AI ' : ''}${m[2]} ${m[3] ?? ''}${m[4]}`],
   [/\bsnapdragon\s+x\s*(elite|plus)?(?:\s+(x1[ep])\s*-?\s*(\d{2})\s*-?\s*(\d{3}))?/g, m => `SNAPDRAGON X ${m[1] ?? ''} ${m[2] ? `${m[2]}-${m[3]}-${m[4]}` : ''}`],
   [/\b(?:intel\s+)?(celeron|pentium)\s+(silver\s+|gold\s+)?([a-z]?\d{4}[a-z]?)\b/g, m => `${m[1]} ${m[2] ?? ''}${m[3]}`],
@@ -23,6 +24,7 @@ const gpuPatterns = [
   [/\b(?:nvidia|quadro)\s+(?:quadro\s+)?([tpa])(\d{3,4})\b/g, m => `${m[1]}${m[2]}`],
   [/\b(?:amd\s+)?radeon\s+(pro\s+)?(rx\s*)?(\d{3,4})\s*(m|s|xt)?\b/g, m => `RADEON ${m[1] ?? ''}${m[2] ? 'RX ' : ''}${m[3]}${m[4] ?? ''}`],
   [/\brx\s*(\d{4})\s*(m|s|xt)?\b/g, m => `RADEON RX ${m[1]}${m[2] ?? ''}`],
+  [/\brx\s*([45][4-9]0)\b/g, m => `RADEON RX ${m[1]}`],
   [/\b(?:radeon\s+)?(?:rx\s+)?vega\s*(\d{1,2})\b/g, m => `RADEON VEGA ${m[1]}`],
   [/\bradeon\s+graphics\b/g, () => 'RADEON GRAPHICS'],
   [/\biris\s+(xe|plus)\b/g, m => `IRIS ${m[1]}`],
@@ -66,7 +68,7 @@ const brands = /\b(lenovo|asus|acer|msi|dell|hp|apple|gigabyte|razer|fujitsu|tos
 const families = [
   ['LENOVO',/\b(?:thinkpad|legion|ideapad|yoga|loq|thinkbook)\b/], ['HP',/\b(?:omen|victus|pavilion|elitebook|probook|zbook|envy|spectre)\b/],
   ['ASUS',/\b(?:zenbook|vivobook|rog|tuf|expertbook|zephyrus|strix)\b/], ['ACER',/\b(?:nitro|predator|aspire|swift|travelmate|extensa)\b/],
-  ['DELL',/\b(?:latitude|inspiron|xps|precision|vostro|alienware)\b/], ['APPLE',/\bmacbook\b/], ['MSI',/\b(?:katana|vector|raider|stealth|titan|cyborg|crosshair)\b/],
+  ['DELL',/\b(?:latitude|inspiron|xps|precision|vostro|alienware)\b/], ['APPLE',/\b(?:macbook|imac|mac\s?(?:mini|studio|pro))\b/], ['MSI',/\b(?:katana|vector|raider|stealth|titan|cyborg|crosshair)\b/],
 ];
 
 const labels = [
@@ -193,7 +195,7 @@ export function extractHardware(item) {
 
 function extract(rawTitle, rawDescription) {
   const title = prepare(rawTitle), description = prepare(rawDescription);
-  const apple = /\b(?:apple|macbook)\b/.test(`${title} ${description}`);
+  const apple = /\b(?:apple|macbook|imac|mac\s?(?:mini|studio|pro))\b/.test(`${title} ${description}`);
   const tiers = [labelled(`${title}. ${description}`, apple), freeText(title, {title:true, apple}), freeText(description, {apple})];
   const result = {}, ambiguous = [];
   for (const key of keys) {
@@ -221,8 +223,108 @@ function extract(rawTitle, rawDescription) {
   // Every MacBook since 2016 ships with an SSD; older HDD models state it explicitly.
   if (result.brand === 'APPLE' && result.storageGb != null && !result.storageType && !ambiguous.includes('storageType')) result.storageType = 'SSD';
   result.vramGb = vramOf(title, description, result);
+  Object.assign(result, computerKinds(title, description, result));
   result.ambiguous = ambiguous;
   return result;
+}
+
+// One value from the title, else from the description; several different values leave it unknown.
+const firstOf = (texts, read) => { for (const text of texts) { const found = [...new Set(read(text).filter(Boolean))]; if (found.length) return found.length === 1 ? found[0] : null; } return null; };
+const cpuVendorOf = cpu => /^(?:I[3579]-|CORE|CELERON|PENTIUM|XEON)/.test(cpu) ? 'intel' : /^(?:RYZEN|ATHLON)/.test(cpu) ? 'amd' : /^M[1-9]/.test(cpu) ? 'apple' : /^SNAPDRAGON/.test(cpu) ? 'qualcomm' : null;
+const gpuVendorOf = gpu => /^(?:RTX|GTX|MX|[TPA]\d)/.test(gpu) ? 'nvidia' : /^RADEON/.test(gpu) ? 'amd' : /^(?:IRIS|UHD|ARC)/.test(gpu) ? 'intel' : null;
+// Chip makers, memory generation and disk kind for the computer filters.
+function computerKinds(title, description, specs) {
+  const texts = [title, description];
+  const cpuVendor = specs.cpu ? cpuVendorOf(specs.cpu) : specs.brand === 'APPLE' ? 'apple'
+    : firstOf(texts, t => [/\b(?:intel|(?:core )?i[3579]|celeron|pentium|xeon)\b/.test(t) && 'intel', /\b(?:ryzen|athlon|phenom|amd (?:a\d{1,2}|e\d|fx)|[ae]\d{1,2}-\d{4}\w?)\b/.test(t) && 'amd']);
+  const gpuVendor = specs.gpu ? gpuVendorOf(specs.gpu) : firstOf(texts, t => [/\b(?:nvidia|geforce)\b/.test(t) && 'nvidia', /\bradeon\b/.test(t) && 'amd']);
+  const cpuSeries = specs.cpu ? cpuSeriesOf(specs.cpu) : cpuSeriesText(texts);
+  const gpuSeries = specs.gpu ? gpuSeriesOf(specs.gpu) : null;
+  const gpuTier = specs.gpu ? gpuTierOf(specs.gpu) : null;
+  // LPDDR5 counts as DDR5; GDDR6 on a graphics card is no system memory (no word boundary before "ddr").
+  const ramType = firstOf(texts, t => [...t.matchAll(/\b(?:lp)?ddr\s*([2-5])x?\b|\bpc([2-5])l?-\d{4,5}\b/g)].map(m => `ddr${m[1] ?? m[2]}`));
+  let diskType = specs.storageType === 'HDD' ? 'hdd' : null;
+  if (specs.storageType === 'SSD') diskType = firstOf(texts, t => [/\b(?:m\.?\s?2|nvme|pcie)\b/.test(t) && 'm2', /\bsata\b/.test(t) && !/\bm\.?\s?2\s+sata\b/.test(t) && 'sata']) ?? (specs.brand === 'APPLE' ? 'm2' : null);
+  return { cpuVendor, cpuSeries, gpuVendor, gpuSeries, gpuTier, ramType, diskType };
+}
+
+// Series the form offers per chip maker: [id, label].
+export const cpuSeries = {
+  intel: [['i3','Core i3'],['i5','Core i5'],['i7','Core i7'],['i9','Core i9'],['ultra5','Core Ultra 5'],['ultra7','Core Ultra 7'],['ultra9','Core Ultra 9'],['celeron','Celeron / Pentium'],['xeon','Xeon']],
+  amd: [['r3','Ryzen 3'],['r5','Ryzen 5'],['r7','Ryzen 7'],['r9','Ryzen 9'],['ai5','Ryzen AI 5'],['ai7','Ryzen AI 7'],['ai9','Ryzen AI 9'],['aimax','Ryzen AI Max'],['athlon','Athlon']],
+  apple: [['m1','M1'],['m2','M2'],['m3','M3'],['m4','M4'],['m5','M5'],['m6','M6']],
+  qualcomm: [['xplus','Snapdragon X Plus'],['xelite','Snapdragon X Elite']],
+};
+export const gpuSeries = {
+  nvidia: [['rtx50','RTX 50'],['rtx40','RTX 40'],['rtx30','RTX 30'],['rtx20','RTX 20'],['gtx16','GTX 16'],['gtx10','GTX 10'],['gtxold','GTX 900 a starší'],['mx','MX (notebooky)'],['nvpro','Quadro / RTX A']],
+  amd: [['rx9000','RX 9000'],['rx7000','RX 7000'],['rx6000','RX 6000'],['rx5000','RX 5000'],['rx500','RX 400 / 500'],['vega','Vega 56 / 64'],['amdigpu','Integrovaná Radeon'],['amdpro','Radeon Pro']],
+  intel: [['arcb','Arc B'],['arca','Arc A'],['arcigpu','Integrovaná Arc'],['iris','Iris Xe'],['uhd','UHD Graphics']],
+};
+// A typed model ("i5 - 10400", "RX 6800") is read like a listing. A CPU may carry a letter suffix
+// (i5-10400 matches i5-10400F); a GPU must be the same card (RX 6800 is no RX 6800 XT).
+const wantedChips = new Map();
+export function chipMatches(kind, wanted, found) {
+  const key = `${kind} ${wanted}`;
+  if (!wantedChips.has(key)) wantedChips.set(key, collect(prepare(wanted), kind === 'cpu' ? [...cpuPatterns, appleCpu] : gpuPatterns)[0] ?? null);
+  const parsed = wantedChips.get(key), want = canonical(parsed ?? wanted), have = canonical(found);
+  if (!want) return true;
+  if (!parsed) return have.includes(want);
+  return kind === 'gpu' ? have === want : have.startsWith(want) && /^[a-z]*$/.test(have.slice(want.length));
+}
+// Graphics generations from the newest; "rtx30+" means RTX 30 or newer.
+const gpuGenerations = [['rtx50','rtx40','rtx30','rtx20','gtx16','gtx10','gtxold'], ['rx9000','rx7000','rx6000','rx5000','rx500'], ['arcb','arca']];
+export const newerSeries = Object.fromEntries(gpuGenerations.flatMap(list => list.slice(1, -1).map(id => [`${id}+`, id])));
+export function seriesMatches(wanted, found) {
+  if (!wanted.endsWith('+')) return found === wanted;
+  const list = gpuGenerations.find(l => l.includes(wanted.slice(0, -1)));
+  return Boolean(list?.includes(found)) && list.indexOf(found) <= list.indexOf(wanted.slice(0, -1));
+}
+// The class is the model's tier: RTX 4060, GTX 1660 and RX 7600 are xx60; RX 6700 XT and RX 9070 are xx70.
+export const gpuTiers = [[50,'xx50 · RTX 3050, RX 6500'],[60,'xx60 · RTX 4060, RX 7600'],[70,'xx70 · RTX 4070, RX 6700 XT'],[80,'xx80 · RTX 4080, RX 6800'],[90,'xx90 · RTX 4090, RX 7900']];
+export function gpuTierOf(gpu) {
+  const m = gpu.match(/^(?:RTX|GTX) \d{2}([5-9])0\b/) ?? gpu.match(/^GTX \d([5-9])0\b/) ?? gpu.match(/^RADEON RX [5-7]([5-9])\d0/) ?? gpu.match(/^RADEON RX 90([5-9])0/);
+  return m ? +m[1] * 10 : null;
+}
+export const seriesIds = list => Object.values(list).flat().map(([id]) => id);
+
+// "I7-8550U" → i7, "CORE ULTRA 7 155H" → ultra7, "RYZEN AI MAX+ 395" → aimax; Intel's "Core 5 120U" is the i5 tier.
+export function cpuSeriesOf(cpu) {
+  let m;
+  if ((m = cpu.match(/^I([3579])-/)) || (m = cpu.match(/^CORE ([3579]) /))) return `i${m[1]}`;
+  if ((m = cpu.match(/^CORE ULTRA X?([579]) /))) return `ultra${m[1]}`;
+  if (/^RYZEN AI MAX/.test(cpu)) return 'aimax';
+  if ((m = cpu.match(/^RYZEN AI ([579]) /))) return `ai${m[1]}`;
+  if ((m = cpu.match(/^RYZEN ([3579]) /))) return `r${m[1]}`;
+  if (/^(?:CELERON|PENTIUM)/.test(cpu)) return 'celeron';
+  if (/^XEON/.test(cpu)) return 'xeon';
+  if (/^ATHLON/.test(cpu)) return 'athlon';
+  if ((m = cpu.match(/^M([1-6])\b/))) return `m${m[1]}`;
+  if (/^SNAPDRAGON X ELITE/.test(cpu)) return 'xelite';
+  if (/^SNAPDRAGON X PLUS/.test(cpu)) return 'xplus';
+  return null;
+}
+// Titles often name only the series: "Intel i5, 8 GB RAM" or "Ryzen 7 notebook".
+export const cpuSeriesText = texts => firstOf(texts, t => [...t.matchAll(/\b(?:core\s+)?i([3579])\b(?!\s*(?:gb|ghz))|\bcore\s+ultra\s*([579])\b|\bryzen\s+ai\s+(max)\b|\bryzen\s+ai\s+([579])\b|\bryzen\s+([3579])\b|\b(celeron|pentium)\b|\b(xeon)\b|\b(athlon)\b/g)]
+  .map(m => m[1] ? `i${m[1]}` : m[2] ? `ultra${m[2]}` : m[3] ? 'aimax' : m[4] ? `ai${m[4]}` : m[5] ? `r${m[5]}` : m[6] ? 'celeron' : m[7] ?? m[8]));
+// "RTX 4060" → rtx40, "RADEON RX 580" → rx500, "IRIS XE" → iris; integrated Radeon and Arc have their own entries.
+export function gpuSeriesOf(gpu) {
+  let m;
+  if (/^(?:[TPA]\d|RTX A\d|RTX PRO)|\b(?:ADA|BLACKWELL)$/.test(gpu)) return 'nvpro';
+  if ((m = gpu.match(/^RTX ([2-5])0\d0/))) return `rtx${m[1]}0`;
+  if ((m = gpu.match(/^GTX 1([06])\d0/))) return `gtx1${m[1]}`;
+  if (/^GTX \d{3}\b/.test(gpu)) return 'gtxold';
+  if (/^MX/.test(gpu)) return 'mx';
+  if (/^RADEON PRO/.test(gpu)) return 'amdpro';
+  if ((m = gpu.match(/^RADEON RX ([5-9])\d{3}/))) return `rx${m[1]}000`;
+  if (/^RADEON RX [45]\d{2}\b/.test(gpu)) return 'rx500';
+  if ((m = gpu.match(/^RADEON VEGA (\d+)/))) return +m[1] >= 20 ? 'vega' : 'amdigpu';
+  if (/^RADEON (?:GRAPHICS|\d{3}M)/.test(gpu)) return 'amdigpu';
+  if (/^ARC B/.test(gpu)) return 'arcb';
+  if (/^ARC A/.test(gpu)) return 'arca';
+  if (/^ARC GRAPHICS/.test(gpu)) return 'arcigpu';
+  if (/^IRIS/.test(gpu)) return 'iris';
+  if (/^UHD/.test(gpu)) return 'uhd';
+  return null;
 }
 
 // Notebook GPUs ship with one VRAM size; chips sold with several sizes (RTX 3050, 3080, GTX 1050) stay unknown.
@@ -273,29 +375,32 @@ const phoneCached = memo(key => {
   const tiers = [phoneParts(title), phoneParts(description)];
   // Title first; several values in the deciding text leave the field unknown.
   const pick = key => { for (const tier of tiers) { if (tier[key].length === 1) return tier[key][0]; if (tier[key].length > 1) return null; } return null; };
-  return { kind: 'phone', brand: pick('brand'), ramGb: pick('ram'), storageGb: pick('storage') };
+  const brand = pick('brand');
+  // iPhones run iOS on Apple chips; Pixels from the 6 on use Google Tensor.
+  const chip = firstOf([title, description], t => phoneChips.filter(([, re]) => re.test(t)).map(([id]) => id))
+    ?? (brand === 'APPLE' ? 'apple' : brand === 'GOOGLE' && /\bpixel\s*(?:[6-9]|10)\b/.test(title) ? 'tensor' : null);
+  const os = brand === 'APPLE' ? 'ios' : brand ? 'android' : firstOf([title, description], t => [/\b(?:ios|iphone)\b/.test(t) && 'ios', /\bandroid\b/.test(t) && 'android']);
+  return { kind: 'phone', brand, os, chip, ramGb: pick('ram'), storageGb: pick('storage') };
 }, 10000);
+const phoneChips = [['apple',/\b(?:a1\d\s*(?:bionic|pro)|bionic)\b/], ['tensor',/\btensor\b/], ['snapdragon',/\bsnapdragon\b/], ['exynos',/\bexynos\b/], ['dimensity',/\bdimensity\b/], ['helio',/\bhelio\b/], ['kirin',/\bkirin\b/], ['unisoc',/\b(?:unisoc|spreadtrum)\b/]];
 export const extractPhone = item => ({ ...phoneCached(`${item.title ?? ''}\u0000${item.description ?? ''}`) });
 
 // Parameters the form offers per category. Components have their own parameters in parts.js.
-const filterKeys = { laptops: ['brand','ramGb','storageGb','vramGb'], desktops: ['cpu','gpu','ramGb','storageGb'], phones: ['brand','ramGb','storageGb'] };
-export const specsFor = (item, category) => category === 'phones' ? extractPhone(item) : category === 'laptops' || category === 'desktops' ? extractHardware(item) : null;
+const computerKeys = ['cpuVendor','cpuSeries','cpu','gpuVendor','gpuSeries','gpuTier','gpu','ramGb','ramType','storageGb','diskType'];
+const filterKeys = { laptops: computerKeys, desktops: computerKeys, minipc: computerKeys, phones: ['brand','os','chip','ramGb','storageGb'] };
+const computers = new Set(['laptops','desktops','minipc']);
+export const specsFor = (item, category) => category === 'phones' ? extractPhone(item) : computers.has(category) ? extractHardware(item) : null;
 
+// Each filter: the specs key it checks, the wanted value, and whether it is a minimum.
+const checks = filters => [['brand',filters.brand], ['os',filters.phoneOs], ['chip',filters.phoneChip], ['cpuVendor',filters.cpuVendor], ['cpuSeries',filters.cpuSeries], ['cpu',filters.cpuModel], ['gpuVendor',filters.gpuVendor], ['gpuSeries',filters.gpuSeries], ['gpuTier',filters.gpuTier], ['gpu',filters.gpuModel],
+  ['ramType',filters.ramType], ['diskType',filters.diskType], ['ramGb',filters.minRamGb,true], ['storageGb',filters.minStorageGb,true]];
 export function hardwareMatches(specs, filters, category) {
-  const active = new Set(category ? filterKeys[category] ?? [] : ['brand','cpu','gpu','ramGb','storageGb','vramGb']);
+  const active = new Set(filterKeys[category] ?? []);
   if (!active.size || !specs) return true;
-  const unknown = () => filters.includeUnknownSpecs;
-  if (active.has('brand') && filters.brand) {
-    if (!specs.brand) { if (!unknown()) return false; }
-    else if (canonical(specs.brand) !== canonical(filters.brand)) return false;
-  }
-  for (const key of ['cpu','gpu']) if (active.has(key) && filters[key]) {
-    if (!specs[key]) { if (!unknown()) return false; }
-    else if (!canonical(specs[key]).includes(canonical(filters[key]))) return false;
-  }
-  for (const [key,min] of [['ramGb',filters.minRamGb],['storageGb',filters.minStorageGb],['vramGb',filters.minVramGb]]) if (active.has(key) && min != null) {
-    if (specs[key] == null) { if (!unknown()) return false; }
-    else if (specs[key] < min) return false;
+  for (const [key, wanted, minimum] of checks(filters)) {
+    if (!active.has(key) || wanted == null || wanted === '') continue;
+    if (specs[key] == null) { if (!filters.includeUnknownSpecs) return false; }
+    else if (minimum ? specs[key] < wanted : key === 'cpu' || key === 'gpu' ? !chipMatches(key, wanted, specs[key]) : key === 'gpuSeries' ? !seriesMatches(wanted, specs[key]) : key === 'gpuTier' ? specs[key] !== +wanted : canonical(specs[key]) !== canonical(wanted)) return false;
   }
   return true;
 }

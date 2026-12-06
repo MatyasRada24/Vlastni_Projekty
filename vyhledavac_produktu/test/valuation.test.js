@@ -66,11 +66,11 @@ test('Conflicting specs stay unknown; no hardware is inferred from a family name
 
 test('Hardware filters exclude unknowns by default and known mismatches even when unknowns are allowed', () => {
   const s=extractHardware(laptop);
-  assert.ok(hardwareMatches(s,filters({cpu:'i5',gpu:'RTX4050',minRamGb:16,minStorageGb:512})));
-  assert.equal(hardwareMatches(s,filters({minRamGb:32,includeUnknownSpecs:true})),false);
+  assert.ok(hardwareMatches(s,filters({cpuVendor:'intel',gpuVendor:'nvidia',minRamGb:16,minStorageGb:512}),'laptops'));
+  assert.equal(hardwareMatches(s,filters({minRamGb:32,includeUnknownSpecs:true}),'laptops'),false);
   const unknown=extractHardware({title:'Lenovo notebook'});
-  assert.equal(hardwareMatches(unknown,filters({gpu:'RTX4050'})),false);
-  assert.ok(hardwareMatches(unknown,filters({gpu:'RTX4050',includeUnknownSpecs:true})));
+  assert.equal(hardwareMatches(unknown,filters({gpuVendor:'nvidia'}),'laptops'),false);
+  assert.ok(hardwareMatches(unknown,filters({gpuVendor:'nvidia',includeUnknownSpecs:true}),'laptops'));
 });
 
 test('Detail reads can recover required hardware on an otherwise matching ad', () => {

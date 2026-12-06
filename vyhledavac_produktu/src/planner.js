@@ -24,8 +24,8 @@ export function rulePlan(prompt, forcedCategory = null) {
       return list;
     }, []);
   for (const word of remaining.slice(0, 8)) termGroups.push([word]);
-  const cs = { laptops: 'notebook', desktops: 'počítač', ram: 'paměť RAM', cpu: 'procesor', gpu: 'grafická karta', ssd: 'SSD', psu: 'zdroj', mb: 'základní deska', phones: 'telefon' }[category];
-  const en = { laptops: 'laptop', desktops: 'desktop computer', ram: 'memory', cpu: 'processor', gpu: 'graphics card', ssd: 'ssd', psu: 'power supply', mb: 'motherboard', phones: 'phone' }[category];
+  const cs = { laptops: 'notebook', desktops: 'počítač', minipc: 'mini PC', ram: 'paměť RAM', cpu: 'procesor', gpu: 'grafická karta', ssd: 'SSD', psu: 'zdroj', mb: 'základní deska', case: 'PC skříň', cooling: 'chladič', phones: 'telefon' }[category];
+  const en = { laptops: 'laptop', desktops: 'desktop computer', minipc: 'mini pc', ram: 'memory', cpu: 'processor', gpu: 'graphics card', ssd: 'ssd', psu: 'power supply', mb: 'motherboard', case: 'computer case', cooling: 'cpu cooler', phones: 'phone' }[category];
   return { category, keywords: remaining.slice(0, 8), queryCs: [cs, ...remaining].join(' ').slice(0,160), queryEn: [wantsGaming && category === 'laptops' ? 'gaming' : '', en, ...remaining].filter(Boolean).join(' ').slice(0,160), termGroups, excludeTerms: [], damaged, explanation:'Lokální pravidla: synonyma produktu, herní výbava a zmínky o poškození. Cenu, lokalitu a další přesné požadavky nastav ve filtrech.' };
 }
 
@@ -39,7 +39,7 @@ export async function createPlan(filters) {
   // Without them Bazoš and Aukro only browse the newest listings of the whole category.
   const own = plan.keywords;
   // A chosen manufacturer narrows the search itself (Bazoš brand section, Aukro and eBay text), not just the filter.
-  const brand = filters.brand && ['laptops','phones'].includes(plan.category) ? [filters.brand.toLowerCase()] : [];
+  const brand = filters.brand && plan.category === 'phones' ? [filters.brand.toLowerCase()] : [];
   const keywords = [...new Set([...brand, ...own, ...filters.includeTerms].map(x => x.trim()).filter(Boolean))];
   plan.keywords = keywords.filter(word => !keywords.some(other => other !== word && normalize(other).split(/\s+/).includes(normalize(word))));
   const append = (query, term) => normalize(query).includes(normalize(term)) ? query : `${query} ${term}`.slice(0, 160);

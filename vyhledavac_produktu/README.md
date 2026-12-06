@@ -1,6 +1,6 @@
 # Lovec nabídek
 
-Lokální aplikace v češtině pro hledání produktů na Bazoši, Aukru a eBay. Vybereš kategorii (notebooky, stolní PC, komponenty, telefony), případně model, například **Legion 5** nebo **RTX 4080**, nastavíš filtry a agent projde zvolený počet stránek. Zobrazuje skutečně načtené nabídky, odkazy, důvody textové shody a stav každého zdroje. Žádná demonstrační data se nevydávají za živé výsledky.
+Lokální aplikace v češtině pro hledání produktů na Bazoši, Aukru a eBay. Vybereš kategorii (stolní PC, mini PC, notebooky, telefony, komponenty), případně model, například **Legion 5** nebo **RTX 4080**, nastavíš filtry a agent projde zvolený počet stránek. Zobrazuje skutečně načtené nabídky, odkazy, důvody textové shody a stav každého zdroje. Žádná demonstrační data se nevydávají za živé výsledky.
 
 ## Spuštění ve Windows
 
@@ -18,7 +18,16 @@ Otevři **http://127.0.0.1:3210**. Bez klíčů fungují Bazoš a Aukro. Server 
 
 Hledání je vždy kategorie a nepovinný model. Bez modelu se projde celá kategorie; s modelem musí inzerát obsahovat každou jeho část („RTX 4080“ odpovídá i „RTX4080 SUPER“, ne „RTX 4070 Ti, vyměním za 4080“). Model se zároveň hledá textem na Aukru a eBay; Bazoš vyhledávání zakazuje, takže prochází kategorii (u telefonů sekci značky). Stav (na opravu / jakýkoliv), cena a parametry kategorie se nastavují jen ve filtrech, nic se nevyvozuje z volného textu.
 
-Komponenty mají vlastní parametry: SSD rozhraní (SATA, M.2 NVMe, M.2 SATA), kapacitu, rychlost čtení, výdrž v TBW a zdraví disku; GPU výrobce čipu a VRAM; CPU výrobce, patici a počet jader; RAM typ, provedení (DIMM / SO-DIMM), kapacitu a frekvenci; zdroj výkon, certifikaci 80 PLUS a modularitu; základní deska patici, typ paměti a formát. Hodnoty se čtou z názvu, jinak z popisu; patice procesoru se odvodí i z generace (i5-12400 → LGA1700) a desky z čipsetu (B550 → AM4). Rozsahy z parametrů Aukra („550 - 649 W“) se nepočítají jako hodnota. Inzerát bez dané hodnoty projde jen se zapnutým „Pustit i neznámé vybrané parametry“.
+Formulář má tři části:
+
+1. **Co hledáš**: druh zboží (stolní PC, mini PC, notebook, telefon, komponenty), minimální a maximální cena, stav a nepovinný model.
+2. **Parametry** podle druhu zboží:
+   - **Stolní PC, mini PC, notebook**: výrobce a řada procesoru (Core i3–i9, Core Ultra 5–9, Ryzen 3–9, Ryzen AI 5–9, Ryzen AI Max, Apple M1–M6, Snapdragon X…) a grafiky (RTX 20–50, GTX 10/16, RX 400–9000, Arc A/B, integrovaná Iris, UHD, Radeon…), třída grafiky (xx50–xx90, např. RTX 4070 i RX 6700 XT jsou xx70), řada grafiky přesně nebo „a novější“ (RTX 30 a novější), konkrétní model procesoru a grafiky (např. i5-10400 projde i jako i5-10400F; RX 6800 nepustí RX 6800 XT), RAM alespoň 8–128 GB, typ RAM (DDR2–DDR5), disk alespoň 256 GB–4 TB, typ disku (HDD, SATA SSD, M.2 SSD).
+   - **Telefony**: značka, OS (Android / iOS), rodina procesoru (Apple A, Tensor, Snapdragon, Exynos, Dimensity…; u zvolené značky nejdřív její čipy), RAM a úložiště.
+   - **Komponenty**: druh (procesor, grafická karta, RAM, SSD, PC skříň, zdroj, chlazení, základní deska) a značka, u procesoru a grafiky i řada a konkrétní model. Dále SSD rozhraní, PCIe, kapacita, rychlost čtení, výdrž v TBW a zdraví disku; GPU VRAM a PCIe; CPU patice a počet jader; RAM typ, provedení (DIMM / SO-DIMM), kapacita a frekvence; zdroj výkon, certifikace 80 PLUS a modularita; deska patice, typ paměti, formát, počet slotů M.2 a PCIe; chlazení vzduchové nebo vodní (AIO).
+3. **Další filtry**: povinné a vyloučené výrazy, lokalita, kraj, počet stránek a popisů, aukce, neznámá cena, ocenění notebooků a uložená hledání.
+
+Hodnoty se čtou z názvu, jinak z popisu; patice procesoru se odvodí i z generace (i5-12400 → LGA1700) a desky z čipsetu (B550, B450M → AM4). Rozsahy z parametrů Aukra („550 - 649 W“) se nepočítají jako hodnota. Inzerát bez dané hodnoty projde jen se zapnutým „Pustit i inzeráty, které vybraný parametr neuvádějí“. Mini PC se hledá v sekcích stolních počítačů a inzerát musí mini PC jmenovat (Mini PC, NUC, Tiny, USFF…); PC skříně sdílejí sekci Bazoše se zdroji, proto musí inzerát jmenovat skříň.
 
 ### eBay
 
@@ -36,7 +45,7 @@ Potřebuje produkční `EBAY_CLIENT_ID` a `EBAY_CLIENT_SECRET` s přístupem k B
 
 ### Zdroje a omezení pokrytí
 
-- **Bazoš**: prochází veřejné kategorie, nikoli adresy hledání zakázané v [robots.txt](https://pc.bazos.cz/robots.txt). Kategorie notebooky, stolní PC, komponenty (RAM, CPU, GPU, SSD, zdroje, základní desky) a telefony jsou mapované přímo; telefony podle zvolené nebo zadané značky. Nabídky filtruje lokálně. TOPované inzeráty ovlivňují pokrytí prvních stránek; aplikace neslibuje kompletní ani chronologický přehled trhu.
+- **Bazoš**: prochází veřejné kategorie, nikoli adresy hledání zakázané v [robots.txt](https://pc.bazos.cz/robots.txt). Kategorie notebooky, stolní PC a mini PC, komponenty (RAM, CPU, GPU, SSD, PC skříně, zdroje, chlazení, základní desky) a telefony jsou mapované přímo; telefony podle zvolené nebo zadané značky. Nabídky filtruje lokálně. TOPované inzeráty ovlivňují pokrytí prvních stránek; aplikace neslibuje kompletní ani chronologický přehled trhu.
 - **Aukro**: prochází kategorii zvoleného zboží; model nebo značku v ní hledá textem. Čte data hlavního výpisu vložená v HTML, nikoli doporučovací karusely. Při změně struktury má zálohu v JSON-LD, kde typ prodeje zůstává „neověřen“. [robots.txt](https://aukro.cz/robots.txt) se ověřuje za běhu.
 - **eBay**: výše uvedené produkční API, omezené získaným oprávněním. Při rozsahu alespoň 4 stránek střídá cílené hledání s širším průchodem kategorie (každá čtvrtá stránka, případně po vyčerpání cíleného dotazu). Oba průchody sdílejí celkový limit, mají vlastní stránkování a společnou deduplikaci. Širší průchod nevyžaduje klíčová slova ani štítek poškození; rozhodují místní filtry. EXTENDED vrací dostupný krátký popis a město. Dostupnost dopravy do ČR, clo a konečná cena vyžadují ověření na eBay. Zvolená lokalita se porovnává pouze s vráceným textem lokality.
 - Automatický přístup k HTML má odstup alespoň 1,2 s mezi požadavky na stejný web, mezipaměť 5 minut a kontrolu robots.txt. Na HTTP 403/429 nebo CAPTCHA se zastaví; ochrany neobchází.
@@ -69,7 +78,8 @@ Například nový kus za 20 000 Kč a rozbitý za 4 000 Kč dávají hrubý rozd
 - **MacBooky**: čip Apple (M1–M5) slouží zároveň jako grafika. Cena nového se bere z oficiálního českého Apple Store (nejlevnější konfigurace stejné velikosti a čipu, označeno jako orientační). Apple prodává jen aktuální generaci; starší čipy nový nekoupíš a hodnotí se bazarovou cenou podle modelu a čipu. K24 MacBooky neprodává, nabízí jen příslušenství, které se jako cena notebooku nepřijímá.
 - **Vlastní cena nového** může platit pro všechny nabídky se stejným modelem, CPU a GPU.
 - **Kraj**: filtr podle kraje určeného z PSČ (podle poštovních okrsků, přibližně) nebo názvu krajského města.
-- **Hlídání**: uložené hledání se spouští v intervalu 30 min až 24 h, jen když běží server a souběžně neběží ruční hledání. Upozorní na nové nebo zlevněné kusy nad zvolený hrubý rozdíl; upozornění prohlížeče se zobrazí, dokud je stránka otevřená.
+- **Stejný kus na více webech**: inzeráty z různých webů se stejným názvem (alespoň 3 shodná slova a 70 % slov), cenou v rozmezí 30 % a bez rozporu v rozpoznaných parametrech se sloučí do jedné karty s nejlevnější nabídkou; ostatní weby jsou pod názvem jako „Stejný kus i na“.
+- **Hlídání**: uložené hledání se spouští v intervalu 30 min až 24 h, jen když běží server a souběžně neběží ruční hledání. Upozorní na nové nebo zlevněné kusy nad zvolený hrubý rozdíl. Hlídá se celé vyplněné hledání včetně řady, třídy a modelu; dialog ukazuje jeho shrnutí a každé upozornění říká proč, např. „Nové RADEON RX 6700XT pod 5 000 Kč“. Upozornění prohlížeče se zobrazí, dokud je stránka otevřená.
 - **Obchodníci**: sledovaní prodejci z Aukra a eBay (až 30). Prodejce přidáš odkazem (`aukro.cz/uzivatel/jmeno`, `ebay.com/usr/jmeno`), jménem nebo tlačítkem „Sledovat prodejce“ u nabídky. Aplikace načte až 300 jeho nabídek a znovu je zkontroluje, když jsou starší než 30 minut (při otevření záložky nebo jednou za hodinu, pokud běží server). Nové a zlevněné nabídky od posledního otevření záložky jsou označené. Bazoš inzeráty jednoho prodejce procházet nedovoluje (`hodnoceni.php`, `idphone=` v robots.txt).
 
 ## Uložení a soukromí

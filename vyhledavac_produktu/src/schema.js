@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const categories = {
   laptops: { label: 'Notebooky', bazos: 'https://pc.bazos.cz/notebook/', aukro: 'https://aukro.cz/notebooky-netbooky', ebay: '175672' },
   desktops: { label: 'Stolní PC', bazos: 'https://pc.bazos.cz/pc/', aukro: 'https://aukro.cz/stolni-pocitace', ebay: '179' },
+  // Mini PCs share the desktop sections everywhere, so the listing must say it is a mini PC.
+  minipc: { label: 'Mini PC', strict: true, bazos: 'https://pc.bazos.cz/pc/', aukro: 'https://aukro.cz/stolni-pocitace', ebay: '179' },
   // Components are one category in the form; each kind has its own marketplace sections.
   // "strict": the section mixes kinds (Bazoš disks with HDDs, PSUs with cases), so the listing must name the kind.
   ram: { label: 'RAM', group: 'components', bazos: 'https://pc.bazos.cz/pamet/', aukro: 'https://aukro.cz/pc-pameti', ebay: '170083' },
@@ -11,6 +13,8 @@ export const categories = {
   ssd: { label: 'SSD', group: 'components', strict: true, bazos: 'https://pc.bazos.cz/hdd/', aukro: 'https://aukro.cz/pc-interni-disky', ebay: '175669' },
   psu: { label: 'PSU', group: 'components', strict: true, bazos: 'https://pc.bazos.cz/case/', aukro: 'https://aukro.cz/zdroje-k-pc', ebay: '42017' },
   mb: { label: 'MB', group: 'components', bazos: 'https://pc.bazos.cz/motherboard/', aukro: 'https://aukro.cz/zakladni-desky', ebay: '1244' },
+  case: { label: 'PC skříň', group: 'components', strict: true, bazos: 'https://pc.bazos.cz/case/', aukro: 'https://aukro.cz/pc-skrine', ebay: '42014' },
+  cooling: { label: 'Chlazení', group: 'components', bazos: 'https://pc.bazos.cz/chladic/', aukro: 'https://aukro.cz/pc-chlazeni', ebay: '131486' },
   phones: { label: 'Telefony', bazos: 'https://mobil.bazos.cz/', bazosBrands: { apple:['apple','iphone'], google:['google','pixel'], huawei:['huawei','honor'], motorola:['motorola','moto g'], nokia:['nokia'], realme:['realme'], samsung:['samsung','galaxy'], ericsson:['sony','xperia'], xiaomi:['xiaomi','redmi','poco'], mobily:['oneplus','oppo','vivo','nothing phone','fairphone'] }, aukro: 'https://aukro.cz/mobilni-telefony', ebay: '9355' },
 };
 // Searches saved before the category rework used auto, all, graphics or consoles.
@@ -27,6 +31,8 @@ const partSchema = z.object({
   memType: z.enum(['', 'ddr2', 'ddr3', 'ddr4', 'ddr5']).default(''), ramForm: z.enum(['', 'dimm', 'sodimm']).default(''), minMhz: minimum(12000),
   minWatts: minimum(3000), efficiency: z.enum(['', 'white', 'bronze', 'silver', 'gold', 'platinum', 'titanium']).default(''), modular: z.enum(['', 'semi', 'full']).default(''),
   boardForm: z.enum(['', 'eatx', 'atx', 'matx', 'itx']).default(''),
+  brand: z.string().trim().max(40).default(''), minM2Slots: minimum(8), pcie: z.enum(['', '4', '5']).default(''), cooling: z.enum(['', 'air', 'liquid']).default(''),
+  series: z.string().trim().max(20).default(''), model: z.string().trim().max(40).default(''), tier: z.enum(['', '50', '60', '70', '80', '90']).default(''),
 }).default({});
 export const searchSchema = z.object({
   // The optional model; empty browses the whole category.
@@ -41,11 +47,22 @@ export const searchSchema = z.object({
   location: z.string().trim().max(100).default(''),
   region: z.enum(['', 'praha','stredocesky','jihocesky','plzensky','karlovarsky','ustecky','liberecky','kralovehradecky','pardubicky','vysocina','jihomoravsky','olomoucky','zlinsky','moravskoslezsky']).default(''),
   brand: z.string().trim().max(40).default(''),
-  cpu: z.string().trim().max(80).default(''),
-  gpu: z.string().trim().max(80).default(''),
+  // Computers: chip makers, memory and disk. Phones: brand, system, chip family, memory and storage.
+  cpuVendor: z.enum(['', 'intel', 'amd', 'apple', 'qualcomm']).default(''),
+  gpuVendor: z.enum(['', 'nvidia', 'amd', 'intel']).default(''),
+  // Series ids come from hardware.js (i5, ultra7, r9, aimax, rtx40, rx7000, …).
+  cpuSeries: z.string().trim().max(20).default(''),
+  gpuSeries: z.string().trim().max(20).default(''),
+  // An exact chip: "i5-10400", "RX 6800".
+  gpuTier: z.enum(['', '50', '60', '70', '80', '90']).default(''),
+  cpuModel: z.string().trim().max(40).default(''),
+  gpuModel: z.string().trim().max(40).default(''),
+  ramType: z.enum(['', 'ddr2', 'ddr3', 'ddr4', 'ddr5']).default(''),
+  diskType: z.enum(['', 'hdd', 'sata', 'm2']).default(''),
+  phoneOs: z.enum(['', 'android', 'ios']).default(''),
+  phoneChip: z.enum(['', 'apple', 'tensor', 'snapdragon', 'exynos', 'dimensity', 'helio', 'kirin', 'unisoc']).default(''),
   minRamGb: z.number().int().min(1).max(256).nullable().default(null),
   minStorageGb: z.number().int().min(1).max(32000).nullable().default(null),
-  minVramGb: z.number().int().min(1).max(48).nullable().default(null),
   part: partSchema,
   includeUnknownSpecs: z.boolean().default(false),
   lookupNewPrices: z.boolean().default(true),
