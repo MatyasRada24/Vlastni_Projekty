@@ -3,6 +3,7 @@ import { collectSource } from './sources.js';
 import { evaluate, rejectionReason } from './matching.js';
 import { enrichValuations } from './valuation.js';
 import { store } from './store.js';
+import { mergeDuplicates } from './duplicates.js';
 
 export async function runAgent(job, dependencies = {}) {
   const signal = job.controller.signal;
@@ -23,6 +24,7 @@ export async function runAgent(job, dependencies = {}) {
         evaluated.set(item.id,{item,description:item.description,detailRead:item.detailRead,result});
         return result;
       }).filter(Boolean).sort((a,b) => b.score - a.score || (a.priceCzk ?? Infinity) - (b.priceCzk ?? Infinity));
+      job.items = mergeDuplicates(job.items);
       job.scanned = unique.size;
     };
     const sourceResults = await Promise.all(job.filters.sources.map(source =>
@@ -32,7 +34,7 @@ export async function runAgent(job, dependencies = {}) {
       }, signal)
     ));
     const unique = new Map(sourceResults.flatMap(x => x.items).map(item => [item.id, item]));
-    job.items = [...unique.values()].map(item => evaluate(item, job.plan, job.filters)).filter(Boolean).sort((a,b) => b.score - a.score || (a.priceCzk ?? Infinity) - (b.priceCzk ?? Infinity));
+    job.items = mergeDuplicates([...unique.values()].map(item => evaluate(item, job.plan, job.filters)).filter(Boolean).sort((a,b) => b.score - a.score || (a.priceCzk ?? Infinity) - (b.priceCzk ?? Infinity)));
     job.scanned = unique.size;
     if (!job.items.length) {
       const counts = {};

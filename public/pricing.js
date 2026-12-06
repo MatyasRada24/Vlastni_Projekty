@@ -1,6 +1,6 @@
 // Raised with every change the server must load. The page compares it with the running server,
 // which keeps the code it started with until spustit.cmd is run again.
-export const appVersion = 7;
+export const appVersion = 8;
 
 const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
 

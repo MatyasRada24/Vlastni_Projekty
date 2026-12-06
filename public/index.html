@@ -48,18 +48,20 @@
               <label data-for="components">O co se jedná?<select id="component"><option value="cpu">Procesor</option><option value="gpu">Grafická karta</option><option value="ram">RAM</option><option value="ssd">SSD</option><option value="case">PC skříň</option><option value="psu">Zdroj · PSU</option><option value="cooling">Chlazení</option><option value="mb">Základní deska · MB</option></select></label>
               <label data-kind="gpu cpu">Značka<select id="part-chip"><option value="">Všechny</option><option value="intel">Intel</option><option value="amd">AMD</option><option value="nvidia">NVIDIA</option></select></label>
               <label data-kind="gpu cpu">Řada<select id="part-series"><option value="">Jakákoli</option></select></label>
+              <label data-kind="gpu">Třída<select id="part-tier"><option value="">Jakákoli</option></select></label>
               <label data-kind="gpu cpu">Model<input id="part-model" maxlength="40" autocomplete="off"></label>
               <label data-kind="ram ssd psu cooling mb case">Značka<select id="part-brand"><option value="">Všechny</option></select></label>
               <label data-for="desktops minipc laptops">Procesor<select id="cpu-vendor"><option value="">Jakýkoli</option><option value="intel">Intel</option><option value="amd">AMD</option><option value="apple">Apple</option><option value="qualcomm">Qualcomm Snapdragon</option></select></label>
               <label data-for="desktops minipc laptops">Řada procesoru<select id="cpu-series"><option value="">Jakákoli</option></select></label>
               <label data-for="desktops minipc laptops">Model procesoru<input id="cpu-model" maxlength="40" placeholder="Např. i5-10400" autocomplete="off"></label>
-              <label data-for="desktops minipc laptops">Grafická karta<select id="gpu-vendor"><option value="">Jakákoli</option><option value="intel">Intel</option><option value="amd">AMD</option><option value="nvidia">NVIDIA</option></select></label>
+              <label data-for="desktops minipc laptops" class="row-start">Grafická karta<select id="gpu-vendor"><option value="">Jakákoli</option><option value="intel">Intel</option><option value="amd">AMD</option><option value="nvidia">NVIDIA</option></select></label>
               <label data-for="desktops minipc laptops">Řada grafiky<select id="gpu-series"><option value="">Jakákoli</option></select></label>
+              <label data-for="desktops minipc laptops">Třída grafiky<select id="gpu-tier"><option value="">Jakákoli</option></select></label>
               <label data-for="desktops minipc laptops">Model grafiky<input id="gpu-model" maxlength="40" placeholder="Např. RX 6800" autocomplete="off"></label>
               <label data-for="phones">Značka<select id="brand"><option value="">Všechny značky</option></select></label>
               <label data-for="phones">OS<select id="phone-os"><option value="">Jakýkoli</option><option value="android">Android</option><option value="ios">iOS</option></select></label>
               <label data-for="phones">Procesor<select id="phone-chip"><option value="">Jakýkoli</option></select></label>
-              <label data-for="desktops minipc laptops phones"><span id="ram-label">Velikost RAM alespoň</span><select id="min-ram"></select></label>
+              <label data-for="desktops minipc laptops phones" class="row-start"><span id="ram-label">Velikost RAM alespoň</span><select id="min-ram"></select></label>
               <label data-for="desktops minipc laptops">Typ RAM<select id="ram-type"><option value="">Jakýkoli</option><option value="ddr2">DDR2</option><option value="ddr3">DDR3</option><option value="ddr4">DDR4</option><option value="ddr5">DDR5</option></select></label>
               <label data-for="desktops minipc laptops phones"><span id="storage-label">Velikost disku alespoň</span><select id="min-storage"></select></label>
               <label data-for="desktops minipc laptops">Typ disku<select id="disk-type"><option value="">Jakýkoli</option><option value="hdd">HDD</option><option value="sata">SATA SSD</option><option value="m2">M.2 SSD</option></select></label>

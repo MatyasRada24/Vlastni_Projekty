@@ -68,11 +68,11 @@ const parameterTexts = {
 };
 // Parameters: [filter key, field id, number or select, label in the "Aktivní:" summary].
 const deviceFields = [
-  ['brand','brand','select','Značka'], ['phoneOs','phone-os','select','OS'], ['phoneChip','phone-chip','select','Procesor'], ['cpuVendor','cpu-vendor','select','Procesor'], ['cpuSeries','cpu-series','select',''], ['cpuModel','cpu-model','text','CPU {}'], ['gpuVendor','gpu-vendor','select','Grafika'], ['gpuSeries','gpu-series','select',''], ['gpuModel','gpu-model','text','GPU {}'],
+  ['brand','brand','select','Značka'], ['phoneOs','phone-os','select','OS'], ['phoneChip','phone-chip','select','Procesor'], ['cpuVendor','cpu-vendor','select','Procesor'], ['cpuSeries','cpu-series','select',''], ['cpuModel','cpu-model','text','CPU {}'], ['gpuVendor','gpu-vendor','select','Grafika'], ['gpuSeries','gpu-series','select',''], ['gpuTier','gpu-tier','select','Třída'], ['gpuModel','gpu-model','text','GPU {}'],
   ['minRamGb','min-ram','number','RAM ≥ {}'], ['ramType','ram-type','select','RAM'], ['minStorageGb','min-storage','number','Disk ≥ {}'], ['diskType','disk-type','select','Disk'],
 ];
 const partFields = [
-  ['chip','part-chip','select','Značka'], ['series','part-series','select',''], ['model','part-model','text','Model {}'], ['brand','part-brand','select','Značka'], ['interface','part-interface','select','Rozhraní'], ['minCapacityGb','part-capacity','number','Kapacita ≥ {} GB'], ['minReadMbs','part-read','number','Čtení ≥ {} MB/s'],
+  ['chip','part-chip','select','Značka'], ['series','part-series','select',''], ['tier','part-tier','select','Třída'], ['model','part-model','text','Model {}'], ['brand','part-brand','select','Značka'], ['interface','part-interface','select','Rozhraní'], ['minCapacityGb','part-capacity','number','Kapacita ≥ {} GB'], ['minReadMbs','part-read','number','Čtení ≥ {} MB/s'],
   ['minTbw','part-tbw','number','Výdrž ≥ {} TBW'], ['minHealth','part-health','number','Zdraví ≥ {} %'], ['minVramGb','part-vram','number','VRAM ≥ {} GB'],
   ['socket','part-socket','select','Patice'], ['minCores','part-cores','number','Jader ≥ {}'], ['memType','part-mem','select','Paměť'], ['ramForm','part-ram-form','select','Provedení'],
   ['minMhz','part-mhz','number','≥ {} MHz'], ['minWatts','part-watts','number','Výkon ≥ {} W'], ['efficiency','part-efficiency','select','Certifikace'], ['modular','part-modular','select','Modularita'],
@@ -127,11 +127,20 @@ const seriesTargets = () => [['#cpu-series','#cpu-vendor',config.cpuSeries], ['#
   ['#part-series','#part-chip',{ cpu:config.cpuSeries, gpu:config.gpuSeries }[$('#component').value]]];
 // The series field appears only once a maker is chosen and lists that maker's series alone;
 // it keeps its place in the grid so the processor and graphics rows stay aligned.
+// Graphics also offer "RTX 30 a novější" and a class (xx60, xx70…) for NVIDIA and AMD cards.
 function applySeries() {
   for (const [id, makerId, list = {}] of seriesTargets()) {
-    const maker = $(makerId).value, options = maker ? list[maker] ?? [] : [];
-    fillSelect(id, 'Jakákoli', options);
-    $(id).closest('label').classList.toggle('needs-maker', !options.length);
+    const keep = $(id).value, maker = $(makerId).value, exact = maker ? list[maker] ?? [] : [];
+    const newer = exact.filter(([value]) => config.newerSeries?.[`${value}+`]).map(([value,label]) => [`${value}+`, `${label} a novější`]);
+    const group = (label, options) => `<optgroup label="${label}">${options.map(([value,text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join('')}</optgroup>`;
+    $(id).innerHTML = '<option value="">Jakákoli</option>' + (newer.length ? group('Jen tato řada', exact) + group('Tato řada a novější', newer) : exact.map(([value,text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join(''));
+    $(id).value = [...exact, ...newer].some(([value]) => value === keep) ? keep : '';
+    $(id).closest('label').classList.toggle('needs-maker', !exact.length);
+  }
+  for (const [id, makerId] of [['#gpu-tier','#gpu-vendor'], ['#part-tier','#part-chip']]) {
+    const tiers = ['nvidia','amd'].includes($(makerId).value) ? config.gpuTiers ?? [] : [];
+    fillSelect(id, 'Jakákoli', tiers);
+    $(id).closest('label').classList.toggle('needs-maker', !tiers.length);
   }
 }
 // Makers that do not exist for the chosen goods: Snapdragon desktops, NVIDIA processors.
@@ -147,7 +156,7 @@ function applyMakers(category, kind) {
 function showActiveFilters() {
   const shown = el => !el.closest('[hidden]');
   const value = id => shown($(id)) ? $(id).value.trim() : '';
-  const describe = ([,id,type,label]) => value(`#${id}`) && (type === 'select' ? `${label} ${$(`#${id}`).selectedOptions[0].textContent}`.trim() : label.replace('{}', $(`#${id}`).tagName === 'SELECT' ? $(`#${id}`).selectedOptions[0].textContent.replace(/^Alespoň /, '') : value(`#${id}`)));
+  const describe = ([,id,type,label]) => value(`#${id}`) && (type === 'select' ? `${label} ${$(`#${id}`).selectedOptions[0].textContent.split(' · ')[0]}`.trim() : label.replace('{}', $(`#${id}`).tagName === 'SELECT' ? $(`#${id}`).selectedOptions[0].textContent.replace(/^Alespoň /, '') : value(`#${id}`)));
   const parameters = [...deviceFields, ...partFields].map(describe).filter(Boolean);
   const more = [
     value('#include') && `Musí obsahovat ${value('#include')}`, value('#exclude') && `Nesmí obsahovat ${value('#exclude')}`,
@@ -182,7 +191,7 @@ function restoreFilters(data) {
 }
 function visibleItems() {
   const defect = $('#defect-filter').value, hideRisky = $('#hide-risky').checked, showHidden = $('#show-hidden').checked, onlyNew = $('#only-new').checked;
-  const items = (savedView ? favorites : job?.items ?? []).filter(item => currentSource === 'all' || item.source === currentSource)
+  const items = (savedView ? favorites : job?.items ?? []).filter(item => currentSource === 'all' || item.source === currentSource || item.alsoOn?.some(other => other.source === currentSource))
     .filter(item => savedView || showHidden || !hiddenListings[item.id])
     .filter(item => !onlyNew || item.history?.isNew || item.history?.priceChange < 0)
     .filter(item => !defect || (item.defects ?? []).some(d => d.id === defect))
@@ -215,6 +224,12 @@ setInterval(() => document.querySelectorAll('.ends[data-end]').forEach(el => {
 }), 30000);
 
 let hiddenListings = {};
+// The same piece listed on another site; the card shows the cheapest offer.
+function alsoOnHtml(item) {
+  if (!item.alsoOn?.length) return '';
+  const links = item.alsoOn.map(o => `<a href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(names[o.source] ?? o.source)} · ${o.priceCzk == null ? 'cena neuvedena' : `${money(o.priceCzk)} Kč`}</a>`).join('');
+  return `<p class="also-on"><span>Stejný kus i na</span>${links}<small>Tady je nejlevnější</small></p>`;
+}
 function historyHtml(item) {
   const h = item.history;
   if (!h) return '';
@@ -245,7 +260,7 @@ function hardwareHtml(item) {
   const chips = { apple:'Apple A', tensor:'Tensor', snapdragon:'Snapdragon', exynos:'Exynos', dimensity:'Dimensity', helio:'Helio', kirin:'Kirin', unisoc:'Unisoc' };
   const parts = {
     ssd: [['Značka',brand],['Rozhraní',label(specs.interface)],['PCIe',pcie],['Kapacita',gb(specs.capacityGb)],['Čtení',unit(specs.readMbs,' MB/s')],['Výdrž',unit(specs.tbw,' TBW')],['Zdraví',unit(specs.healthPct,' %')]],
-    gpu: [['Značka',label(specs.chip)],['Řada',seriesName(config.gpuSeries, specs.series)],['Model',specs.model],['VRAM',gb(specs.vramGb)],['PCIe',pcie]],
+    gpu: [['Značka',label(specs.chip)],['Řada',seriesName(config.gpuSeries, specs.series)],['Třída',specs.tier ? `xx${specs.tier}` : null],['Model',specs.model],['VRAM',gb(specs.vramGb)],['PCIe',pcie]],
     cpu: [['Značka',label(specs.chip)],['Řada',seriesName(config.cpuSeries, specs.series)],['Model',specs.model],['Patice',specs.socket],['Jádra',specs.cores]],
     ram: [['Značka',brand],['Typ',upper(specs.memType)],['Provedení',label(specs.form)],['Kapacita',gb(specs.capacityGb)],['Frekvence',unit(specs.mhz,' MHz')]],
     psu: [['Značka',brand],['Výkon',unit(specs.watts,' W')],['Certifikace',label(specs.efficiency)],['Modulární',label(specs.modular)]],
@@ -326,7 +341,7 @@ function renderItems() {
     const saleType = { auction:'Aukce · aktuální příhoz', fixed:'Kup teď', classified:'Inzerát', unknown:'Typ prodeje neověřen' }[item.saleType];
     return `<article class="listing" data-id="${escapeHtml(item.id)}">
       ${item.image ? `<img class="listing-image" loading="lazy" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" referrerpolicy="no-referrer">` : '<div class="listing-image image-placeholder">Bez fotografie</div>'}
-      <div><div class="listing-meta"><span class="source-tag">${escapeHtml(names[item.source])}</span>${historyHtml(item)}<span>·</span><span>${escapeHtml(item.location || 'Lokalita neuvedena')}</span><span>·</span><span>Textová shoda ${item.score}/100</span></div><h3><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3><p class="listing-desc">${escapeHtml(item.description || 'Ve výpisu není podrobný popis.')}</p>${issuesHtml(item)}${hardwareHtml(item)}<div class="reasons">${item.reasons.map(r => `<span class="reason">${escapeHtml(r)}</span>`).join('')}</div><details><summary>Co ještě ověřit (${item.warnings.length})</summary><ul>${item.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${item.endAt ? `<p>Konec: ${escapeHtml(new Date(item.endAt).toLocaleString('cs-CZ'))}</p>` : ''}</details></div>
+      <div><div class="listing-meta"><span class="source-tag">${escapeHtml(names[item.source])}</span>${historyHtml(item)}<span>·</span><span>${escapeHtml(item.location || 'Lokalita neuvedena')}</span><span>·</span><span>Textová shoda ${item.score}/100</span></div><h3><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a></h3>${alsoOnHtml(item)}<p class="listing-desc">${escapeHtml(item.description || 'Ve výpisu není podrobný popis.')}</p>${issuesHtml(item)}${hardwareHtml(item)}<div class="reasons">${item.reasons.map(r => `<span class="reason">${escapeHtml(r)}</span>`).join('')}</div><details><summary>Co ještě ověřit (${item.warnings.length})</summary><ul>${item.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${item.endAt ? `<p>Konec: ${escapeHtml(new Date(item.endAt).toLocaleString('cs-CZ'))}</p>` : ''}</details></div>
       <div class="listing-price"><span class="price">${item.priceCzk === null ? 'Cena neznámá' : `${item.currency !== 'CZK' ? '≈ ' : ''}${money(item.priceCzk)} Kč`}</span>${item.currency !== 'CZK' && item.price !== null ? `<span class="original-price">${money(item.price)} ${escapeHtml(item.currency)}</span>` : ''}<span class="price-note">${escapeHtml(saleType)}</span>${endHtml(item.endAt)}<span class="price-note">${item.shippingCzk === null ? 'Doprava nezjištěna' : `Doprava od ${money(item.shippingCzk)} Kč`}</span><a class="primary" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Otevřít nabídku <span>↗</span></a><div class="card-actions"><button class="bookmark ${saved ? 'saved' : ''}" data-save="${escapeHtml(item.id)}">${saved ? '★ Uloženo' : '☆ Uložit'}</button><button class="bookmark" data-hide="${escapeHtml(item.id)}">${hiddenListings[item.id] ? 'Zrušit skrytí' : 'Skrýt'}</button>${followHtml(item)}</div></div>
       ${valuationHtml(item)}
     </article>`;
@@ -582,20 +597,33 @@ $('#help-button').addEventListener('click', () => $('#help').showModal());
 
 let watchState = null, notifiedAlerts = new Set();
 const timeText = iso => iso ? new Date(iso).toLocaleString('cs-CZ', { day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+// The watched search's parameters in short: " · do 5 000 Kč · NVIDIA · RTX 30 a novější · xx70".
+function watchFilters(f) {
+  const makers = { intel:'Intel', amd:'AMD', apple:'Apple', qualcomm:'Snapdragon', nvidia:'NVIDIA' };
+  const series = (lists, id) => id ? (Object.values(lists ?? {}).flat().find(([value]) => value === id.replace(/\+$/, ''))?.[1] ?? id) + (id.endsWith('+') ? ' a novější' : '') : '';
+  const part = f.part ?? {}, gpuKind = f.category === 'gpu';
+  const list = [
+    f.minPrice != null && `od ${money(f.minPrice)} Kč`, f.maxPrice != null && `do ${money(f.maxPrice)} Kč`,
+    makers[f.cpuVendor], series(config.cpuSeries, f.cpuSeries), f.cpuModel, makers[f.gpuVendor], series(config.gpuSeries, f.gpuSeries), f.gpuTier && `xx${f.gpuTier}`, f.gpuModel,
+    f.minRamGb && `RAM ≥ ${f.minRamGb} GB`, f.minStorageGb && `disk ≥ ${f.minStorageGb} GB`,
+    makers[part.chip], series(gpuKind ? config.gpuSeries : config.cpuSeries, part.series), part.tier && `xx${part.tier}`, part.model,
+  ].filter(Boolean);
+  return list.length ? ` · ${list.join(' · ')}` : '';
+}
 function renderWatch(state) {
   watchState = state;
   const unseen = state.alerts.filter(a => !a.seen);
   $('#watch-count').hidden = !unseen.length; $('#watch-count').textContent = unseen.length;
   const c = state.config;
-  $('#watch-status').textContent = !c?.enabled ? 'Hlídání je vypnuté.' : state.running ? `Právě hledám: „${searchName(c.filters)}“…` : `Hlídám „${searchName(c.filters)}“ · ${c.intervalMinutes >= 60 ? `každé ${c.intervalMinutes / 60} h` : `každých ${c.intervalMinutes} min`} · poslední běh ${timeText(state.lastRun)} · další ${timeText(state.nextRun)}${state.lastError ? ` · ${state.lastError}` : ''}`;
+  $('#watch-status').textContent = !c?.enabled ? 'Hlídání je vypnuté.' : state.running ? `Právě hledám: „${searchName(c.filters)}“…` : `Hlídám „${searchName(c.filters)}“${watchFilters(c.filters)} · ${c.intervalMinutes >= 60 ? `každé ${c.intervalMinutes / 60} h` : `každých ${c.intervalMinutes} min`} · poslední běh ${timeText(state.lastRun)} · další ${timeText(state.nextRun)}${state.lastError ? ` · ${state.lastError}` : ''}`;
   if (c) { $('#watch-interval').value = c.intervalMinutes; $('#watch-min-profit').value = c.minProfit ?? ''; }
   $('#watch-stop').disabled = !c?.enabled;
-  $('#watch-alerts').innerHTML = state.alerts.length ? state.alerts.map(a => `<div class="watch-alert" data-seen="${a.seen}"><a href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.title)} ↗</a><strong>${a.priceCzk == null ? '—' : `${money(a.priceCzk)} Kč`}</strong><small>${escapeHtml(names[a.source] ?? a.source)} · ${a.reason === 'new' ? 'nová nabídka' : `zlevněno z ${money(a.previousPrice)} Kč`}${a.grossProfit != null ? ` · hrubý rozdíl ${money(a.grossProfit)} Kč` : ''} · ${timeText(a.foundAt)}</small></div>`).join('') : '<p class="subtle">Zatím žádná upozornění.</p>';
+  $('#watch-alerts').innerHTML = state.alerts.length ? state.alerts.map(a => `<div class="watch-alert" data-seen="${a.seen}"><a href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.title)} ↗</a><strong>${a.priceCzk == null ? '—' : `${money(a.priceCzk)} Kč`}</strong>${a.text ? `<span class="watch-reason">${escapeHtml(a.text)}</span>` : ''}<small>${escapeHtml(names[a.source] ?? a.source)}${a.alsoOn?.length ? ` (i ${a.alsoOn.map(s => names[s] ?? s).join(', ')})` : ''} · ${a.reason === 'new' ? 'nová nabídka' : `zlevněno z ${money(a.previousPrice)} Kč`}${a.grossProfit != null ? ` · hrubý rozdíl ${money(a.grossProfit)} Kč` : ''} · ${timeText(a.foundAt)}</small></div>`).join('') : '<p class="subtle">Zatím žádná upozornění.</p>';
   // Browser notifications only for alerts this page has not announced yet.
   const fresh = unseen.filter(a => !notifiedAlerts.has(`${a.id}:${a.priceCzk}`));
   fresh.forEach(a => notifiedAlerts.add(`${a.id}:${a.priceCzk}`));
   if (fresh.length && document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
-    new Notification(`Lovec nabídek: ${fresh.length} ${fresh.length === 1 ? 'nová nabídka' : 'nových nabídek'}`, { body: fresh.slice(0,3).map(a => a.title).join('\n'), icon:'/favicon.svg' });
+    new Notification(`Lovec nabídek: ${fresh.length} ${fresh.length === 1 ? 'nová nabídka' : 'nových nabídek'}`, { body: fresh.slice(0,3).map(a => a.text ?? a.title).join('\n'), icon:'/favicon.svg' });
   }
 }
 async function refreshWatch() { try { renderWatch(await api('/api/watch')); } catch {} }

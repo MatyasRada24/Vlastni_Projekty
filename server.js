@@ -11,7 +11,7 @@ import { createWatcher, watchSchema } from './src/watch.js';
 import { createSellerWatch, sellerInputSchema } from './src/sellers.js';
 import { SourceError } from './src/http.js';
 import { partBrands } from './src/parts.js';
-import { cpuSeries, gpuSeries } from './src/hardware.js';
+import { cpuSeries, gpuSeries, gpuTiers, newerSeries } from './src/hardware.js';
 import { appVersion } from './public/pricing.js';
 
 const jobs = new Map();
@@ -55,7 +55,7 @@ export function createServer() {
         priceSources:Object.values(priceRetailers).map(({id,name}) => ({id,name})),
         ebayConfigured: Boolean(process.env.EBAY_ACCESS_TOKEN || (process.env.EBAY_CLIENT_ID && process.env.EBAY_CLIENT_SECRET)),
         categories: Object.entries(categories).map(([id, { label, group }]) => ({ id, label, group: group ?? null })),
-        cpuSeries, gpuSeries,
+        cpuSeries, gpuSeries, gpuTiers, newerSeries,
         partBrands: Object.fromEntries(Object.entries(partBrands).map(([kind, list]) => [kind, list.map(([id, label]) => [id, label])])),
       });
       if (path === '/api/watch' && req.method === 'GET') return send(200, await watcher.status());
