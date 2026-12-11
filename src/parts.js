@@ -1,5 +1,5 @@
 import { normalize, memo } from './schema.js';
-import { extractHardware, statedVram, chipMatches, seriesMatches } from './hardware.js';
+import { extractHardware, statedVram, chipMatches, seriesMatches, classMatches } from './hardware.js';
 
 // Component parameters read from a listing. Each value comes from the title when it names it, otherwise
 // from the description; several different values in the deciding text leave the parameter unknown.
@@ -145,7 +145,7 @@ const checks = {
     [f.minCapacityGb, s.capacityGb, () => s.capacityGb >= f.minCapacityGb], [f.minReadMbs, s.readMbs, () => s.readMbs >= f.minReadMbs],
     [f.minTbw, s.tbw, () => s.tbw >= f.minTbw], [f.minHealth, s.healthPct, () => s.healthPct >= f.minHealth],
   ],
-  gpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.series, s.series, () => seriesMatches(f.series, s.series)], [f.tier, s.tier, () => s.tier === +f.tier], [f.model, s.model, () => chipMatches('gpu', f.model, s.model)], [f.pcie, s.pcie, () => s.pcie >= +f.pcie], [f.minVramGb, s.vramGb, () => s.vramGb >= f.minVramGb]],
+  gpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.series, s.series, () => seriesMatches(f.series, s.series)], [f.tier, s.tier, () => classMatches(f.tier, s.tier, s.model)], [f.model, s.model, () => chipMatches('gpu', f.model, s.model)], [f.pcie, s.pcie, () => s.pcie >= +f.pcie], [f.minVramGb, s.vramGb, () => s.vramGb >= f.minVramGb]],
   cpu: (s, f) => [[f.chip, s.chip, () => s.chip === f.chip], [f.series, s.series, () => s.series === f.series], [f.model, s.model, () => chipMatches('cpu', f.model, s.model)], [f.socket, s.socket, () => s.socket === f.socket], [f.minCores, s.cores, () => s.cores >= f.minCores]],
   ram: (s, f) => [[f.brand, s.brand, () => s.brand === f.brand], [f.memType, s.memType, () => s.memType === f.memType], [f.ramForm, s.form, () => s.form === f.ramForm], [f.minCapacityGb, s.capacityGb, () => s.capacityGb >= f.minCapacityGb], [f.minMhz, s.mhz, () => s.mhz >= f.minMhz]],
   psu: (s, f) => [

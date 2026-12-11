@@ -31,7 +31,7 @@ test('Verified new prices are reused for 12 hours, so a repeated search skips th
   const second = await run();
   assert.equal(calls, 1);
   assert.equal(second.items[0].valuation.cached, true);
-  assert.equal(second.items[0].valuation.calculation.grossProfit, 11000);
+  assert.equal(second.items[0].valuation.calculation.grossProfit, 16000);
   assert.equal(await store.getPrice('x', Date.now()), null);
   // "Not found" at reachable shops is cached even when another shop blocks bots; a plain failure is not.
   let notFound = 0;

@@ -33,7 +33,8 @@ export function damageEvidence(item) {
 const accessoryStart = '^(?:originalni |original |nova |novy |nove |nahradni |oem |pouzita |pouzity |sada |2x |\\d+x )*';
 const accessories = {
   laptops: /(?:nabijeck|adapter|bateri|klavesnic|displej|panty|kryt|obal|pouzdro|dock|charger|keyboard|battery|lcd|screen|motherboard|zakladni desk)/,
-  phones: /(?:kryt|obal|pouzdr|tvrzen|ochrann|sklo|folie|nabijeck|nabijec|adapter|kabel|drzak|bateri|displej|lcd|sluchatk|case|cover|charger|screen protector|powerbank|stojan|reproduktor)/,
+  // Polish, German, French and Spanish eBay sellers: "Nakładka … do Samsung", "Etui", "Hülle", "Coque", "Funda".
+  phones: /(?:kryt|obal|pouzdr|tvrzen|ochrann|sklo|folie|nabijeck|nabijec|adapter|kabel|drzak|bateri|displej|lcd|sluchatk|case|cover|charger|screen protector|powerbank|stojan|reproduktor|nakladk|etui|szkl|obudow|futeral|ladowark|folia|hulle|huelle|schutzh|panzerglas|coque|funda|protector|tpu|silikon|magsafe|glass)/,
   desktops: /(?:klavesnic|mys |mysi|monitor|reproduktor|kabel|webkamer|sluchatk|repro)/,
   minipc: /(?:klavesnic|mys |mysi|monitor|reproduktor|kabel|webkamer|sluchatk|repro|nabijeck|adapter|drzak|vesa)/,
   gpu: /(?:chladic|ventilator|backplate|riser|drzak|kabel|redukce|vodni blok|waterblock|bracket|zdroj)/,
@@ -52,7 +53,7 @@ function isAccessory(item, plan) {
   if (new RegExp(accessoryStart + pattern.source).test(title)) return true;
   // "Průhledné pouzdro 3mk pro Google Pixel 10A": the accessory word precedes every product name and is "for" something.
   // "Prasklý displej Samsung Galaxy" (no "pro") or "Lenovo Legion, nová baterie, pro hráče" stay devices.
-  const match = new RegExp(pattern.source + String.raw`\w*\b.*?\b(?:pro|for|kompatibiln\w*|na(?! dily| opravu))\b`).exec(title);
+  const match = new RegExp(pattern.source + String.raw`\w*\b.*?\b(?:pro|for|do(?! \d| opravy| servisu)|fur|pour|para|per|kompatibiln\w*|na(?! dily| opravu))\b`).exec(title);
   return Boolean(match) && ![...(productGroups[plan.category] ?? []), ...brands].some(term => hasTerm(title.slice(0, match.index), term));
 }
 const brands = ['hp','dell','lenovo','asus','acer','msi','apple','toshiba','fujitsu','samsung','huawei','xiaomi','razer','xps','sony','google','microsoft','nvidia','amd','gigabyte','zotac','palit','sapphire','evga','pny','inno3d','gainward','asrock','powercolor'];

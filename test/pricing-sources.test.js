@@ -120,7 +120,7 @@ test('Manual price requires a positive price, safe source link and explicit conf
 test('Manual calculation retains original automatic evidence and can be removed without mutating the item',()=>{
   const original={id:'bazos:1',priceCzk:4000,valuation:{status:'matched',reference:{priceCzk:25000},offers:[{source:'K24',priceCzk:25000}]}};
   const modified=withManualPrice(original,{priceCzk:20000,url:'https://example.com/notebook',confirmed:true},3000);
-  assert.equal(modified.valuation.status,'manual');assert.equal(modified.valuation.calculation.grossProfit,11000);assert.equal(modified.valuation.calculation.maxPurchasePrice,12000);
+  assert.equal(modified.valuation.status,'manual');assert.equal(modified.valuation.calculation.grossProfit,16000);assert.equal(modified.valuation.calculation.maxPurchasePrice,17000);
   assert.equal(modified.valuation.offers[0].priceCzk,25000);assert.equal(original.valuation.reference.priceCzk,25000);
   assert.equal(withManualPrice(original,null),original);assert.equal(withManualPrice(original,{priceCzk:-1}),original);
 });
@@ -128,7 +128,7 @@ test('Manual calculation retains original automatic evidence and can be removed 
 test('Manual values preserve unknown purchase prices and losses',()=>{
   const entry={priceCzk:20000,url:'https://example.com/notebook',confirmed:true};
   assert.equal(withManualPrice({priceCzk:null},entry).valuation.calculation.grossProfit,null);
-  assert.equal(withManualPrice({priceCzk:17000},entry).valuation.calculation.grossProfit,-2000);
+  assert.equal(withManualPrice({priceCzk:22000},entry).valuation.calculation.grossProfit,-2000);
 });
 
 test('Price source selection is explicit, deduplicated and validated',()=>{

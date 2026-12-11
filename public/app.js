@@ -125,20 +125,40 @@ function applyPhoneChips() {
 }
 const seriesTargets = () => [['#cpu-series','#cpu-vendor',config.cpuSeries], ['#gpu-series','#gpu-vendor',config.gpuSeries],
   ['#part-series','#part-chip',{ cpu:config.cpuSeries, gpu:config.gpuSeries }[$('#component').value]]];
+// Graphics classes of the chosen maker, and the cards of each series ("RX 7700", "RX 7700 XT");
+// a series without classes (RX 400/500, Vega, integrated) offers none.
+const tierExamples = {
+  nvidia: {50:'xx50 · RTX 3050, RTX 4050',60:'xx60 · RTX 3060, RTX 4060',70:'xx70 · RTX 3070, RTX 4070',80:'xx80 · RTX 3080, RTX 4080',90:'xx90 · RTX 3090, RTX 4090'},
+  amd: {50:'x500 · RX 6500 XT',60:'x600 · RX 6600, RX 7600',70:'x700 · RX 6700 XT, RX 7700 XT',80:'x800 · RX 6800, RX 7800 XT',90:'x900 · RX 6900 XT, RX 7900 XTX'},
+  rtx50: {50:'RTX 5050',60:'RTX 5060, RTX 5060 Ti',70:'RTX 5070, RTX 5070 Ti',80:'RTX 5080',90:'RTX 5090'},
+  rtx40: {50:'RTX 4050',60:'RTX 4060, RTX 4060 Ti',70:'RTX 4070, RTX 4070 Super, RTX 4070 Ti, RTX 4070 Ti Super',80:'RTX 4080, RTX 4080 Super',90:'RTX 4090'},
+  rtx30: {50:'RTX 3050',60:'RTX 3060, RTX 3060 Ti',70:'RTX 3070, RTX 3070 Ti',80:'RTX 3080, RTX 3080 Ti',90:'RTX 3090, RTX 3090 Ti'},
+  rtx20: {60:'RTX 2060, RTX 2060 Super',70:'RTX 2070, RTX 2070 Super',80:'RTX 2080, RTX 2080 Super, RTX 2080 Ti'},
+  gtx16: {50:'GTX 1650, GTX 1650 Super',60:'GTX 1660, GTX 1660 Super, GTX 1660 Ti'},
+  gtx10: {50:'GTX 1050, GTX 1050 Ti',60:'GTX 1060',70:'GTX 1070, GTX 1070 Ti',80:'GTX 1080, GTX 1080 Ti'},
+  gtxold: {50:'GTX 950',60:'GTX 960',70:'GTX 970',80:'GTX 980, GTX 980 Ti'},
+  rx9000: {60:'RX 9060 XT',70:'RX 9070, RX 9070 XT'},
+  rx7000: {60:'RX 7600, RX 7600 XT',70:'RX 7700, RX 7700 XT',80:'RX 7800 XT',90:'RX 7900 GRE, RX 7900 XT, RX 7900 XTX'},
+  rx6000: {50:'RX 6500 XT',60:'RX 6600, RX 6600 XT, RX 6650 XT',70:'RX 6700, RX 6700 XT, RX 6750 XT',80:'RX 6800, RX 6800 XT',90:'RX 6900 XT, RX 6950 XT'},
+  rx5000: {50:'RX 5500 XT',60:'RX 5600 XT',70:'RX 5700, RX 5700 XT'},
+};
+// Without a series a choice is a class (xx60); within a series each card is its own choice, the XT apart from the base card.
+const tierOptions = (maker, series) => series
+  ? Object.values(tierExamples[series] ?? {}).flatMap(text => text.split(', ')).map(card => [card, card])
+  : Object.entries(tierExamples[maker] ?? {}).map(([tier, text]) => [tier, text]);
 // The series field appears only once a maker is chosen and lists that maker's series alone;
 // it keeps its place in the grid so the processor and graphics rows stay aligned.
-// Graphics also offer "RTX 30 a novější" and a class (xx60, xx70…) for NVIDIA and AMD cards.
+// Graphics also offer a class (xx60, xx70…) for NVIDIA and AMD cards.
 function applySeries() {
   for (const [id, makerId, list = {}] of seriesTargets()) {
-    const keep = $(id).value, maker = $(makerId).value, exact = maker ? list[maker] ?? [] : [];
-    const newer = exact.filter(([value]) => config.newerSeries?.[`${value}+`]).map(([value,label]) => [`${value}+`, `${label} a novější`]);
-    const group = (label, options) => `<optgroup label="${label}">${options.map(([value,text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join('')}</optgroup>`;
-    $(id).innerHTML = '<option value="">Jakákoli</option>' + (newer.length ? group('Jen tato řada', exact) + group('Tato řada a novější', newer) : exact.map(([value,text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join(''));
-    $(id).value = [...exact, ...newer].some(([value]) => value === keep) ? keep : '';
+    const maker = $(makerId).value, exact = maker ? list[maker] ?? [] : [];
+    // "RTX 30 a novější" from an older saved search becomes "RTX 30".
+    fillSelect(id, 'Jakákoli', exact, $(id).value.replace(/\+$/, ''));
     $(id).closest('label').classList.toggle('needs-maker', !exact.length);
   }
-  for (const [id, makerId] of [['#gpu-tier','#gpu-vendor'], ['#part-tier','#part-chip']]) {
-    const tiers = ['nvidia','amd'].includes($(makerId).value) ? config.gpuTiers ?? [] : [];
+  for (const [id, makerId, seriesId] of [['#gpu-tier','#gpu-vendor','#gpu-series'], ['#part-tier','#part-chip','#part-series']]) {
+    const maker = $(makerId).value;
+    const tiers = ['nvidia','amd'].includes(maker) ? tierOptions(maker, $(seriesId).value) : [];
     fillSelect(id, 'Jakákoli', tiers);
     $(id).closest('label').classList.toggle('needs-maker', !tiers.length);
   }
@@ -176,8 +196,8 @@ function restoreFilters(data) {
   applyCategory();
   $('#detail-limit').value = data.detailLimit ?? 60;
   for (const [key,id,fallback] of [['targetProfit','target-profit',0],['priceLookupLimit','price-lookup-limit',30]]) $(`#${id}`).value = data[key] ?? fallback;
-  for (const [key,id] of deviceFields) { $(`#${id}`).value = data[key] ?? ''; if (id === 'brand') applyPhoneChips(); if (id.endsWith('-vendor')) applySeries(); }
-  for (const [key,id] of partFields) { $(`#${id}`).value = data.part?.[key] ?? ''; if (id === 'part-chip') applySeries(); }
+  for (const [key,id] of deviceFields) { $(`#${id}`).value = String(data[key] ?? '').replace(id.endsWith('-series') ? /\+$/ : /(?!)/, ''); if (id === 'brand') applyPhoneChips(); if (id.endsWith('-vendor') || id === 'gpu-series') applySeries(); }
+  for (const [key,id] of partFields) { $(`#${id}`).value = String(data.part?.[key] ?? '').replace(id.endsWith('-series') ? /\+$/ : /(?!)/, ''); if (id === 'part-chip' || id === 'part-series') applySeries(); }
   $('#unknown-specs').checked = data.includeUnknownSpecs ?? false;
   $('#lookup-prices').checked = data.lookupNewPrices ?? true;
   document.querySelectorAll('[name=price-source]').forEach(input => {input.checked = (data.priceSources ?? ['mironet','k24']).includes(input.value);});
@@ -289,6 +309,29 @@ function comparisonHtml(value) {
   return `<details class="price-details"><summary>Porovnat cenové podklady · ${offers.length} ${offers.length === 1 ? 'nabídka' : 'nabídek'}</summary>${offers.length ? `<div class="price-table-wrap"><table class="price-table"><thead><tr><th scope="col">Obchod / podklad</th><th scope="col">Cena nového</th><th scope="col">Shoda</th></tr></thead><tbody>${offers.map(offer => `<tr class="${offer.url === value.reference?.url && value.status !== 'manual' ? 'chosen' : ''}"><td><a href="${escapeHtml(offer.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(offer.source)} ↗</a><br><span class="price-note">${escapeHtml(offer.title)}</span></td><td>${money(offer.priceCzk)} Kč${offer.url === value.reference?.url && value.status !== 'manual' ? '<br><span class="price-note">Použito ve výpočtu</span>' : ''}</td><td>${matchLabels[offer.match] ?? 'Konfigurace'}<br><span class="price-note">${escapeHtml(new Date(offer.checkedAt).toLocaleString('cs-CZ'))}</span></td></tr>`).join('')}</tbody></table></div>` : ''}<div class="retailer-reports">${reports.map(report => `<div class="retailer-report" data-status="${escapeHtml(report.status)}"><strong>${escapeHtml(report.name)} · ${{matched:'shoda nalezena',not_found:'bez potvrzené shody',unavailable:'nepodařilo se ověřit'}[report.status] ?? 'čeká'}</strong>${escapeHtml(report.message ?? '')}${report.checked != null ? ` · ${report.checked} ověřených stránek` : ''}</div>`).join('')}</div><p class="price-note">Přednost má výrobní označení. Ze stejně silných shod vybíráme nejnižší cenu. Ostatní výbavu a aktuální nabídku ověř na webu obchodu.</p></details>`;
 }
 
+// What each repair costs: "Displej 599 Kč · Baterie 459 Kč". Phones list the four parts from the shop with a link
+// to each; other goods list the estimates for their defects. Repairs the listing names are marked as counted.
+// What each repair costs: "Displej · originál 8 899 Kč". Phones list four parts, laptops five, each linking to the
+// part with its quality; other goods list the estimates for their defects. Repairs the listing names are counted.
+const repairNames = {
+  phone: { display:'Displej', battery:'Baterie', charging:'Nabíjecí konektor', chassis:'Zadní kryt' },
+  laptop: { display:'Displej', battery:'Baterie', keyboard:'Klávesnice', charging:'Napájecí konektor', chassis:'Panty' },
+};
+function repairsHtml(item) {
+  const parts = Object.entries(item.partPrices ?? {});
+  const counted = new Set((item.defects ?? []).map(d => d.id));
+  const labels = repairNames[item.specs?.kind === 'phone' ? 'phone' : 'laptop'];
+  let rows;
+  if (parts.length) rows = parts.map(([id, p]) => {
+    const name = escapeHtml(labels[id] ?? costLabels[id] ?? id), mark = counted.has(id) ? ' class="counted" title="Závada z inzerátu, započteno v nákladech"' : '';
+    if (p.status === 'matched') return `<li${mark}><a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(p.title)} · ${escapeHtml(p.source)}${p.inStock ? '' : ' · není skladem'}">${name}</a>${p.quality ? `<small class="${p.quality === 'originál' ? 'original' : ''}">${escapeHtml(p.quality)}</small>` : ''}<b>${money(p.priceCzk)} Kč</b></li>`;
+    return `<li${mark}><span>${name}</span><b class="muted">${p.status === 'pending' ? 'hledám…' : counted.has(id) && costs.repair[id] != null ? `${money(costs.repair[id])} Kč (odhad)` : '—'}</b></li>`;
+  });
+  else rows = (item.net?.repairLines ?? []).map(l => `<li class="counted"><span>${escapeHtml(l.label)}</span><b>${money(l.czk)} Kč</b></li>`);
+  if (!rows.length) return '';
+  const sources = [...new Set(parts.filter(([, p]) => p.status === 'matched').map(([, p]) => p.source))];
+  return `<div class="repair-prices"><span class="price-note">Ceny oprav${sources.length ? ` · díly: ${escapeHtml(sources.join(', '))}` : ''}</span><ul>${rows.join('')}</ul></div>`;
+}
 function valuationHtml(item) {
   const value = item.valuation, reference = value?.reference, calc = value?.calculation;
   const manual = value?.status === 'manual';
@@ -300,16 +343,17 @@ function valuationHtml(item) {
   const actions = `<div class="valuation-actions"><button type="button" class="text-button" data-manual-open="${escapeHtml(item.id)}">${manual ? 'Upravit vlastní cenu' : '+ Zadat vlastní cenu nového'}</button>${manual ? `<button type="button" class="quiet-button" data-manual-remove="${escapeHtml(item.id)}">Odstranit vlastní cenu</button>` : ''}</div>`;
   const market = value?.market;
   const marketHtml = market ? `<details class="price-details"><summary>Bazarové nabídky funkčních kusů · ${market.count}</summary><div class="price-table-wrap"><table class="price-table"><thead><tr><th scope="col">Inzerát</th><th scope="col">Cena</th></tr></thead><tbody>${market.listings.map(l => `<tr><td><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(names[l.source] ?? l.source)} ↗</a><br><span class="price-note">${escapeHtml(l.title)}</span></td><td>${money(l.priceCzk)} Kč</td></tr>`).join('')}</tbody></table></div><p class="price-note">Medián ${money(market.median)} Kč z inzerátů prohlédnutých v tomto hledání (${escapeHtml(market.label)}, bez zmínky o závadě, pevná cena v Kč). Odhad prodeje počítá s 90 % mediánu, protože inzerované ceny bývají vyšší než prodejní.</p></details>` : '';
-  if (!calc) return `<div class="valuation"><div class="valuation-top"><div><span class="valuation-kicker">Cenový podklad</span><h4>Cena nového zatím není ověřená</h4></div><span class="valuation-unknown">— Kč</span></div><p class="price-note">${escapeHtml(value?.message ?? (job?.status === 'running' ? 'Cenové porovnání proběhne po dokončení sběru nabídek.' : 'Můžeš doplnit vlastní ověřenou cenu nového kusu.'))}</p>${linksHtml}${comparisonHtml(value)}${actions}${manualFormHtml(item)}</div>`;
+  if (!calc) return `<div class="valuation"><div class="valuation-top"><div><span class="valuation-kicker">Cenový podklad</span><h4>Cena nového zatím není ověřená</h4></div><span class="valuation-unknown">— Kč</span></div><p class="price-note">${escapeHtml(value?.message ?? (job?.status === 'running' ? 'Cenové porovnání proběhne po dokončení sběru nabídek.' : 'Můžeš doplnit vlastní ověřenou cenu nového kusu.'))}</p>${repairsHtml(item)}${linksHtml}${comparisonHtml(value)}${actions}${manualFormHtml(item)}</div>`;
   const net = item.net, headline = net?.netProfit ?? calc.grossProfit;
-  const costParts = net ? [...net.repairLines.map(l => `${l.label} ${money(l.czk)}`), `doprava ${money(net.shipping)}${net.shippingEstimated ? ' (odhad)' : ''}`, net.fee ? `poplatek ${money(net.fee)}` : '', net.importCzk ? `dovoz ${money(net.importCzk)}` : '', net.sellFee ? `prodej ${money(net.sellFee)}` : ''].filter(Boolean) : [];
   const costTotal = net ? net.repair + net.shipping + net.fee + net.importCzk + net.sellFee : 0;
   const usesMarket = !manual && market && calc.resaleLabel;
-  const title = manual ? 'Výpočet podle tvého podkladu' : usesMarket ? 'Prodej podle bazarového trhu' : `Nový kus · ${escapeHtml(reference.source)}`;
-  const note = manual ? (item.manualShared ? 'Tvoje cena pro všechny nabídky se stejným modelem, CPU a GPU' : 'Cena a shoda potvrzená tebou') : usesMarket ? `${market.label[0].toUpperCase()}${market.label.slice(1)} · ${market.count} funkčních nabídek` : matchNotes[reference.match] ?? matchNotes.configuration;
-  const provenance = manual ? ['manual','Tvoje cena'] : usesMarket ? (market.level === 'gpu' ? ['manual','Bazarový trh · hrubý'] : ['','Bazarový trh']) : reference.match === 'partial' ? ['manual','Orientační cena'] : ['','Ověřeno v obchodě'];
+  const title = manual ? 'Výpočet podle tvého podkladu' : usesMarket ? 'Prodej podle bazarového trhu' : `${reference.build ? 'Nové díly' : 'Nový kus'} · ${escapeHtml(reference.source)}`;
+  const note = manual ? (item.manualShared ? 'Tvoje cena pro všechny nabídky se stejným modelem, CPU a GPU' : 'Cena a shoda potvrzená tebou') : usesMarket ? `${market.label[0].toUpperCase()}${market.label.slice(1)} · ${market.count} funkčních nabídek` : reference.note ?? matchNotes[reference.match] ?? matchNotes.configuration;
+  // Phones and components priced from K24 or Mironet lead with the new price itself; the profit math stays below it.
+  const k24 = !manual && !usesMarket && (['k24', 'mironet'].includes(reference?.sourceId) || reference?.build);
+  const provenance = k24 ? (reference.match === 'partial' ? ['manual',`${reference.source} · orientační`] : ['', `${reference.source} · ${reference.inStock ? 'skladem' : 'není skladem'}`]) : manual ? ['manual','Tvoje cena'] : usesMarket ? (market.level === 'gpu' ? ['manual','Bazarový trh · hrubý'] : ['','Bazarový trh']) : reference.match === 'partial' ? ['manual','Orientační cena'] : ['','Ověřeno v obchodě'];
   const referenceHtml = reference ? `<a href="${escapeHtml(reference.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(reference.source)} · ${escapeHtml(reference.title)} ↗</a><p class="price-note">${manual ? 'Zadáno tebou' : `Nový, dostupný · ${reference.match === 'partial' ? 'orientační shoda' : 'ověřeno'}`} ${escapeHtml(new Date(reference.checkedAt ?? reference.enteredAt).toLocaleString('cs-CZ'))}.</p>` : '';
-  return `<div class="valuation"><div class="valuation-top"><div><span class="valuation-kicker">${net ? 'Čistý odhad po opravě' : 'Hrubý rozdíl před opravou'}</span><h4>${title}</h4><span class="price-note">${escapeHtml(note)}</span>${!manual && !usesMarket && value.range?.count > 1 && value.range.max > value.range.min ? `<span class="price-note">Rozpětí ${value.range.count} nabídek: ${money(value.range.min)} – ${money(value.range.max)} Kč</span>` : ''}</div><div class="valuation-total"><b class="${headline < 0 ? 'negative' : ''}">${headline == null ? '— Kč' : `${money(headline)} Kč`}</b><br><span class="provenance ${provenance[0]}">${provenance[1]}</span></div></div><div class="valuation-math"><div><span>Cena nového</span><strong>${reference ? `${money(reference.priceCzk)} Kč` : '—'}</strong></div><div><span>${escapeHtml(calc.resaleLabel ?? 'Odhad prodeje · 75 % nového')}</span><strong>${money(calc.resaleEstimate)} Kč</strong></div><div><span>Náklady (oprava, doprava…)</span><strong>${money(costTotal)} Kč</strong></div><div><span>Hrubý rozdíl</span><strong>${calc.grossProfit == null ? '—' : `${money(calc.grossProfit)} Kč`}</strong></div><div><span>Max. nákup pro čistý zisk ${money(calc.targetProfit)} Kč</span><strong>${money(net?.maxPurchasePrice ?? calc.maxPurchasePrice)} Kč</strong></div><span class="calculation">${money(calc.resaleEstimate)} − ${item.priceCzk == null ? '?' : money(item.priceCzk)} − ${money(costTotal)} = ${headline == null ? '?' : money(headline)} Kč${costParts.length ? `<small>Náklady: ${escapeHtml(costParts.join(' · '))} Kč. Uprav v „Připojení a náklady“.</small>` : ''}</span></div>${referenceHtml}<p class="price-note">Náklady na opravu jsou odhad podle typu závady, ne diagnóza.${item.saleType === 'auction' ? ' Počítáno z aktuálního příhozu.' : ''}</p>${marketHtml}${linksHtml}${comparisonHtml(value)}${actions}${manualFormHtml(item)}</div>`;
+  return `<div class="valuation"><div class="valuation-top"><div><span class="valuation-kicker">${k24 ? (reference.build ? 'Cena nových dílů' : 'Cena nového kusu') : net ? 'Čistý odhad po opravě' : 'Hrubý rozdíl před opravou'}</span><h4>${title}</h4><span class="price-note">${escapeHtml(note)}</span>${!manual && !usesMarket && value.range?.count > 1 && value.range.max > value.range.min ? `<span class="price-note">Rozpětí ${value.range.count} nabídek: ${money(value.range.min)} – ${money(value.range.max)} Kč</span>` : ''}</div><div class="valuation-total">${k24 ? `<b>${money(reference.priceCzk)} Kč</b>` : `<b class="${headline < 0 ? 'negative' : ''}">${headline == null ? '— Kč' : `${money(headline)} Kč`}</b>`}<br><span class="provenance ${provenance[0]}">${provenance[1]}</span></div></div><div class="valuation-math"><div><span>Cena nového</span><strong>${reference ? `${money(reference.priceCzk)} Kč` : '—'}</strong></div>${calc.resaleLabel ? `<div><span>${escapeHtml(calc.resaleLabel)}</span><strong>${money(calc.resaleEstimate)} Kč</strong></div>` : ''}<div><span>Náklady (oprava, doprava…)</span><strong>${money(costTotal)} Kč</strong></div><div><span>Hrubý rozdíl</span><strong>${calc.grossProfit == null ? '—' : `${money(calc.grossProfit)} Kč`}</strong></div><div><span>Max. nákup pro čistý zisk ${money(calc.targetProfit)} Kč</span><strong>${money(net?.maxPurchasePrice ?? calc.maxPurchasePrice)} Kč</strong></div></div>${repairsHtml(item)}${referenceHtml}<p class="price-note">Náklady na opravu jsou odhad podle typu závady, ne diagnóza.${item.saleType === 'auction' ? ' Počítáno z aktuálního příhozu.' : ''}</p>${marketHtml}${linksHtml}${comparisonHtml(value)}${actions}${manualFormHtml(item)}</div>`;
 }
 function renderItems() {
   const items = visibleItems();
@@ -428,7 +472,7 @@ $('#source-tabs').addEventListener('click', event => { const tab = event.target.
 $('#category').addEventListener('change', () => applyCategory());
 $('#component').addEventListener('change', () => applyCategory());
 $('#brand').addEventListener('change', applyPhoneChips);
-for (const id of ['#cpu-vendor','#gpu-vendor','#part-chip']) $(id).addEventListener('change', applySeries);
+for (const id of ['#cpu-vendor','#gpu-vendor','#part-chip','#gpu-series','#part-series']) $(id).addEventListener('change', applySeries);
 $('#search-form').addEventListener('input', showActiveFilters);
 $('#search-form').addEventListener('change', showActiveFilters);
 $('#sort').addEventListener('change', renderItems);
@@ -591,7 +635,6 @@ function readCosts() {
   document.querySelectorAll('[data-cost-group]').forEach(input => { if (input.value !== '') saved[input.dataset.costGroup][input.dataset.costKey] = Number(input.value); });
   return mergeCosts(saved);
 }
-$('#settings-button').addEventListener('click', () => { renderCosts(costs); $('#settings').showModal(); });
 $('#reset-costs').addEventListener('click', () => renderCosts(mergeCosts(null)));
 $('#help-button').addEventListener('click', () => $('#help').showModal());
 
@@ -604,9 +647,9 @@ function watchFilters(f) {
   const part = f.part ?? {}, gpuKind = f.category === 'gpu';
   const list = [
     f.minPrice != null && `od ${money(f.minPrice)} Kč`, f.maxPrice != null && `do ${money(f.maxPrice)} Kč`,
-    makers[f.cpuVendor], series(config.cpuSeries, f.cpuSeries), f.cpuModel, makers[f.gpuVendor], series(config.gpuSeries, f.gpuSeries), f.gpuTier && `xx${f.gpuTier}`, f.gpuModel,
+    makers[f.cpuVendor], series(config.cpuSeries, f.cpuSeries), f.cpuModel, makers[f.gpuVendor], series(config.gpuSeries, f.gpuSeries), f.gpuTier && (/^\d+$/.test(f.gpuTier) ? `xx${f.gpuTier}` : f.gpuTier), f.gpuModel,
     f.minRamGb && `RAM ≥ ${f.minRamGb} GB`, f.minStorageGb && `disk ≥ ${f.minStorageGb} GB`,
-    makers[part.chip], series(gpuKind ? config.gpuSeries : config.cpuSeries, part.series), part.tier && `xx${part.tier}`, part.model,
+    makers[part.chip], series(gpuKind ? config.gpuSeries : config.cpuSeries, part.series), part.tier && (/^\d+$/.test(part.tier) ? `xx${part.tier}` : part.tier), part.model,
   ].filter(Boolean);
   return list.length ? ` · ${list.join(' · ')}` : '';
 }

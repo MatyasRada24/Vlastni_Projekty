@@ -22,6 +22,8 @@ const categoryOf = value => Object.hasOwn(categories, value) ? value : value ===
 
 const words = z.array(z.string().trim().min(1).max(80)).max(20);
 const minimum = max => z.number().int().min(1).max(max).nullable().default(null);
+// A graphics class ("60" = xx60) or, with a series chosen, one card of it: "RX 7600 XT" is not "RX 7600".
+const gpuClass = z.string().trim().regex(/^(?:|50|60|70|80|90|(?:RTX|GTX|RX) \d{3,4}(?: (?:XT|XTX|GRE|Ti|Super|Ti Super))?)$/).default('');
 // Component parameters; each kind checks only its own (see parts.js).
 const partSchema = z.object({
   interface: z.enum(['', 'sata', 'nvme', 'm2sata', 'm2']).default(''),
@@ -32,7 +34,7 @@ const partSchema = z.object({
   minWatts: minimum(3000), efficiency: z.enum(['', 'white', 'bronze', 'silver', 'gold', 'platinum', 'titanium']).default(''), modular: z.enum(['', 'semi', 'full']).default(''),
   boardForm: z.enum(['', 'eatx', 'atx', 'matx', 'itx']).default(''),
   brand: z.string().trim().max(40).default(''), minM2Slots: minimum(8), pcie: z.enum(['', '4', '5']).default(''), cooling: z.enum(['', 'air', 'liquid']).default(''),
-  series: z.string().trim().max(20).default(''), model: z.string().trim().max(40).default(''), tier: z.enum(['', '50', '60', '70', '80', '90']).default(''),
+  series: z.string().trim().max(20).default(''), model: z.string().trim().max(40).default(''), tier: gpuClass,
 }).default({});
 export const searchSchema = z.object({
   // The optional model; empty browses the whole category.
@@ -54,7 +56,7 @@ export const searchSchema = z.object({
   cpuSeries: z.string().trim().max(20).default(''),
   gpuSeries: z.string().trim().max(20).default(''),
   // An exact chip: "i5-10400", "RX 6800".
-  gpuTier: z.enum(['', '50', '60', '70', '80', '90']).default(''),
+  gpuTier: gpuClass,
   cpuModel: z.string().trim().max(40).default(''),
   gpuModel: z.string().trim().max(40).default(''),
   ramType: z.enum(['', 'ddr2', 'ddr3', 'ddr4', 'ddr5']).default(''),

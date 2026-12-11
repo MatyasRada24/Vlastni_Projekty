@@ -1,6 +1,6 @@
 import robotsParser from 'robots-parser';
 
-const allowedHosts = new Set(['www.bazos.cz', 'pc.bazos.cz', 'mobil.bazos.cz', 'aukro.cz', 'www.mironet.cz', 'www.k24.cz', 'www.apple.com']);
+const allowedHosts = new Set(['www.bazos.cz', 'pc.bazos.cz', 'mobil.bazos.cz', 'aukro.cz', 'www.mironet.cz', 'www.k24.cz', 'www.apple.com', 'www.mobilnidily.cz', 'www.notebookdily.cz', 'www.batteryshop.cz']);
 const agent = 'DealScout';
 const cache = new Map();
 let cacheBytes = 0;
@@ -8,6 +8,8 @@ const maxCacheBytes = 32 * 1024 * 1024;
 const robots = new Map();
 const queues = new Map();
 const lastRequest = new Map();
+// Pause between requests to one web: 1.2 s, or longer when its robots.txt asks for it (Crawl-delay).
+const delays = new Map();
 
 export class SourceError extends Error {
   constructor(message, code = 'error') { super(message); this.code = code; }
@@ -25,7 +27,7 @@ async function paced(origin, fn, signal) {
   const previous = queues.get(origin) ?? Promise.resolve();
   const next = previous.catch(() => {}).then(async () => {
     signal?.throwIfAborted();
-    const wait = Math.max(0, 1200 - (Date.now() - (lastRequest.get(origin) ?? 0)));
+    const wait = Math.max(0, (delays.get(origin) ?? 1200) - (Date.now() - (lastRequest.get(origin) ?? 0)));
     if (wait) await new Promise(resolve => setTimeout(resolve, wait));
     signal?.throwIfAborted();
     lastRequest.set(origin, Date.now());
@@ -57,7 +59,13 @@ async function raw(url, signal) {
       if (size > 8000000) throw new SourceError('Stránka přesáhla limit 8 MB.');
       chunks.push(chunk);
     }
-    return { text: Buffer.concat(chunks).toString('utf8') };
+    // Some shops still send windows-1250 ("text/html; charset=windows-1250").
+    const body = Buffer.concat(chunks);
+    const charset = /charset=["']?([\w-]+)/i.exec(response.headers.get('content-type') ?? '')?.[1]
+      ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(body.subarray(0, 4096).toString('latin1'))?.[1] ?? 'utf-8';
+    let decoder;
+    try { decoder = new TextDecoder(charset); } catch { decoder = new TextDecoder('utf-8'); }
+    return { text: decoder.decode(body) };
   }, signal);
 }
 
@@ -74,6 +82,8 @@ async function checkRobots(url, signal) {
       policy = { parser: robotsParser(new URL('/robots.txt', url).href, ''), expires: Date.now() + 300000 };
     }
     robots.set(url.origin, policy);
+    const crawlDelay = Number(policy.parser.getCrawlDelay(agent));
+    delays.set(url.origin, Number.isFinite(crawlDelay) && crawlDelay > 0 ? Math.min(30000, Math.max(1200, crawlDelay * 1000)) : 1200);
   }
   if (policy.parser.isAllowed(url.href, agent) === false) throw new SourceError('Web nepovoluje automatické procházení této adresy v robots.txt.', 'blocked');
 }

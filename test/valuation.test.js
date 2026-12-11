@@ -82,12 +82,12 @@ test('Detail reads can recover required hardware on an otherwise matching ad', (
 });
 
 test('Profit follows the requested formula, including zero, loss and unknown purchase price', () => {
-  assert.deepEqual(calculateProfit(20000,4000,3000),{resaleEstimate:15000,grossProfit:11000,maxPurchasePrice:12000,targetProfit:3000});
-  assert.equal(calculateProfit(20000,16000).grossProfit,-1000);
-  assert.equal(calculateProfit(20000,0).grossProfit,15000);
+  assert.deepEqual(calculateProfit(20000,4000,3000),{resaleEstimate:20000,grossProfit:16000,maxPurchasePrice:17000,targetProfit:3000});
+  assert.equal(calculateProfit(20000,21000).grossProfit,-1000);
+  assert.equal(calculateProfit(20000,0).grossProfit,20000);
   assert.equal(calculateProfit(20000,null).grossProfit,null);
   assert.equal(calculateProfit(null,1000),null);
-  assert.equal(calculateProfit(100,0,100).maxPurchasePrice,-25);
+  assert.equal(calculateProfit(100,0,125).maxPurchasePrice,-25);
 });
 
 test('Reference requires exact manufacturer SKU or complete matching configuration', () => {
@@ -124,7 +124,7 @@ test('One lookup is reused for duplicate configurations but each purchase price 
   const specs=extractHardware(laptop);let calls=0;
   const job={filters:filters({priceLookupLimit:1}),items:[{specs,priceCzk:4000},{specs,priceCzk:6000},{specs:{...specs,model:'LOQ 15ARP9'},priceCzk:3000}]};
   await enrichValuations(job,new AbortController().signal,{lookupNewPrice:async()=>{calls++;return {status:'matched',reference:parseNewProduct(html(),url)};}});
-  assert.equal(calls,1);assert.equal(job.items[0].valuation.calculation.grossProfit,11000);assert.equal(job.items[1].valuation.calculation.grossProfit,9000);assert.equal(job.items[2].valuation.status,'limit');
+  assert.equal(calls,1);assert.equal(job.items[0].valuation.calculation.grossProfit,16000);assert.equal(job.items[1].valuation.calculation.grossProfit,14000);assert.equal(job.items[2].valuation.status,'limit');
 });
 
 test('Unique SKU searches may redirect directly to a product', async () => {
