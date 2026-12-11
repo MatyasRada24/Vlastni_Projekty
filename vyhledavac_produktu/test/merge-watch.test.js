@@ -53,3 +53,14 @@ test('Watch alerts say why they came', () => {
   const watched = searchSchema.parse({ sources: ['bazos'], category: 'minipc', cpuSeries: 'i5', gpuSeries: 'rtx30+', gpuTier: '70', cpuModel: 'i5-10400' });
   assert.deepEqual([watched.category, watched.cpuSeries, watched.gpuSeries, watched.gpuTier, watched.cpuModel], ['minipc', 'i5', 'rtx30+', '70', 'i5-10400'], 'a watched search keeps the new filters');
 });
+
+test('A card chosen within a series keeps the XT apart from the base card', () => {
+  const f = searchSchema.parse({ sources: ['bazos'], category: 'desktops', gpuVendor: 'amd', gpuSeries: 'rx7000', gpuTier: 'RX 7600 XT' });
+  const pc = gpu => extractHardware({ title: `Herní PC Ryzen 5 5600 ${gpu} 16GB` });
+  assert.equal(hardwareMatches(pc('RX 7600 XT'), f, 'desktops'), true);
+  assert.equal(hardwareMatches(pc('RX 7600'), f, 'desktops'), false);
+  const gre = searchSchema.parse({ sources: ['bazos'], category: 'desktops', gpuVendor: 'amd', gpuTier: 'RX 7900 GRE' });
+  assert.equal(hardwareMatches(pc('RX 7900 GRE'), gre, 'desktops'), true);
+  assert.equal(hardwareMatches(pc('RX 7900 XTX'), gre, 'desktops'), false);
+  assert.throws(() => searchSchema.parse({ sources: ['bazos'], gpuTier: 'cokoliv' }));
+});

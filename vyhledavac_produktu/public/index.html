@@ -19,17 +19,10 @@
     <div class="rail-inner">
       <a class="brand" href="/" aria-label="Lovec nabídek — úvod"><img src="/favicon.svg" alt="" width="32" height="32"><span>lovec<span class="brand-sub">nabídek</span></span></a>
       <nav aria-label="Hlavní navigace"><button class="nav-item active" id="nav-search">Průzkum trhu</button><button class="nav-item" id="nav-saved">Uložené <small id="saved-count">0</small></button><button class="nav-item" id="nav-sellers">Obchodníci <small id="sellers-count" hidden>0</small></button><button class="nav-item" id="watch-button">Hlídání <small id="watch-count" hidden>0</small></button><button class="nav-item" id="help-button">Jak to funguje</button></nav>
-      <button id="settings-button" class="quiet-button settings-trigger">Připojení a náklady</button>
     </div>
   </header>
   <div class="workspace">
     <main id="main">
-      <div class="page-heading">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="connection-dot"></span>Notebooky na opravu · Bazoš, Aukro, eBay</p>
-          <h1>Dobré nabídky.<br><span>Podložené čísly.</span></h1>
-        </div>
-      </div>
       <section class="search-panel" aria-label="Hledání">
         <form id="search-form">
           <section class="form-part" aria-labelledby="general-title">
@@ -94,12 +87,12 @@
               <label>Kraj · podle PSČ<select id="region"><option value="">Celá ČR a zahraničí</option><option value="praha">Praha</option><option value="stredocesky">Středočeský</option><option value="jihocesky">Jihočeský</option><option value="plzensky">Plzeňský</option><option value="karlovarsky">Karlovarský</option><option value="ustecky">Ústecký</option><option value="liberecky">Liberecký</option><option value="kralovehradecky">Královéhradecký</option><option value="pardubicky">Pardubický</option><option value="vysocina">Vysočina</option><option value="jihomoravsky">Jihomoravský</option><option value="olomoucky">Olomoucký</option><option value="zlinsky">Zlínský</option><option value="moravskoslezsky">Moravskoslezský</option></select></label>
               <label>Stránek na web · 1–100<input id="pages" type="number" min="1" max="100" step="1" value="20" list="page-presets" required><datalist id="page-presets"><option value="10"><option value="20"><option value="50"><option value="100"></datalist></label>
               <label>Podrobných popisů na web · 0–500<input id="detail-limit" type="number" min="0" max="500" step="1" value="60" required></label>
-              <label data-for="laptops">Požadovaný hrubý rozdíl · Kč<input id="target-profit" type="number" min="0" max="10000000" value="0" required></label>
-              <label data-for="laptops">Ověřit cen nových modelů · 1–200<input id="price-lookup-limit" type="number" min="1" max="200" value="30" required></label>
+              <label data-for="desktops minipc laptops phones components">Požadovaný hrubý rozdíl · Kč<input id="target-profit" type="number" min="0" max="10000000" value="0" required></label>
+              <label data-for="desktops minipc laptops phones components">Ověřit cen nových modelů · 1–200<input id="price-lookup-limit" type="number" min="1" max="200" value="30" required></label>
             </div>
-            <div class="part-bottom"><label class="check-label"><input type="checkbox" id="auctions" checked> Zahrnout aukce</label><label class="check-label"><input type="checkbox" id="unknown-price"> Zahrnout neznámou cenu</label><label class="check-label" data-for="laptops"><input id="lookup-prices" type="checkbox" checked> Dohledat ceny nových notebooků</label></div>
+            <div class="part-bottom"><label class="check-label"><input type="checkbox" id="auctions" checked> Zahrnout aukce</label><label class="check-label"><input type="checkbox" id="unknown-price"> Zahrnout neznámou cenu</label><label class="check-label" data-for="desktops minipc laptops phones components"><input id="lookup-prices" type="checkbox" checked> Dohledat cenu nového kusu</label></div>
             <fieldset class="retailer-select" data-for="laptops"><legend>Ceny nových kusů ověřovat na</legend><label class="check-label"><input type="checkbox" name="price-source" value="mironet" checked> Mironet</label><label class="check-label"><input type="checkbox" name="price-source" value="k24" checked> K24</label></fieldset>
-            <p class="scope-note" data-for="laptops">Hrubý rozdíl = cena nového × 0,75 − nákupní cena. Maximální nákup = cena nového × 0,75 − požadovaný rozdíl. Oprava, doprava a poplatky se neodečítají. Mironet a K24 porovnáváme podle výrobního označení nebo konfigurace. Cena je nejnižší z ověřených nabídek s nejsilnější shodou; nejde o kompletní přehled trhu.</p>
+            <p class="scope-note" data-for="laptops">Hrubý rozdíl = cena nového − nákupní cena. Maximální nákup = cena nového − požadovaný rozdíl. Oprava, doprava a poplatky se neodečítají. Mironet a K24 porovnáváme podle výrobního označení nebo konfigurace. Cena je nejnižší z ověřených nabídek s nejsilnější shodou; nejde o kompletní přehled trhu.</p>
             <div class="part-bottom saved-row"><label class="saved-search-label">Načíst hledání<select id="saved-searches"><option value="">Vyber uložené…</option></select></label><button type="button" id="save-search" class="quiet-button">+ Uložit hledání</button><button type="button" id="delete-search" class="quiet-button">Smazat vybrané</button></div>
           </details>
           <div class="search-bar">
@@ -125,7 +118,6 @@
         <div id="seller-offers" class="seller-offers"></div>
         <button id="seller-more" class="secondary" type="button" hidden></button>
       </section>
-      <footer><span>Lovec nabídek</span></footer>
     </main>
   </div>
   <dialog id="settings"><form method="dialog"><div class="dialog-title"><h2>Připojení a náklady</h2><button class="quiet-button dialog-close" aria-label="Zavřít">✕</button></div><div id="connection-status"></div><p>Klíče patří do souboru <code>.env</code> v projektu. Vzor najdeš v <code>.env.example</code>. Po změně restartuj server.</p><p>Pro eBay nastav <code>EBAY_CLIENT_ID</code> a <code>EBAY_CLIENT_SECRET</code> s produkčním přístupem k Browse API.</p><h3>Kurzy měn</h3><label class="check-label"><input type="checkbox" id="use-cnb" checked> Používat denní kurz ČNB</label><p id="cnb-note" class="subtle">Kurz ČNB se načítá…</p><div class="rate-grid"><label>1 USD v Kč<input type="number" id="usd-rate" min="1" max="1000" step="0.01" value="23" required></label><label>1 EUR v Kč<input type="number" id="eur-rate" min="1" max="1000" step="0.01" value="25" required></label><label>1 GBP v Kč<input type="number" id="gbp-rate" min="1" max="1000" step="0.01" value="30" required></label></div><h3>Odhad nákladů na opravu</h3><p>Částky v Kč za díl a práci podle typu závady. Více závad se sčítá. Doprava se použije, když ji inzerát neuvádí.</p><div class="cost-grid" id="cost-grid"></div><div class="rate-grid"><label>Doprava bez údaje · Kč<input type="number" id="cost-shipping" min="0" max="100000" step="1"></label><label>Poplatek při nákupu · %<input type="number" id="cost-fee" min="0" max="50" step="0.1"></label><label>Poplatek při prodeji · %<input type="number" id="cost-sell-fee" min="0" max="50" step="0.1"></label><label>DPH při dovozu mimo EU · %<input type="number" id="cost-import-vat" min="0" max="50" step="0.1"></label><label>Proclení dopravcem · Kč<input type="number" id="cost-import-fee" min="0" max="100000" step="1"></label></div><button type="button" class="quiet-button" id="reset-costs">Obnovit výchozí náklady</button><button class="primary" id="save-settings" value="save">Uložit nastavení</button></form></dialog>

@@ -18,12 +18,12 @@ const cpuPatterns = [
 ];
 const appleCpu = [/\b(?:apple\s+)?m([1-9])(?:\s*(pro|max|ultra))?\b/g, m => `M${m[1]}${m[2] ? ` ${m[2]}` : ''}`];
 const gpuPatterns = [
-  [/\b(?:geforce\s+)?(rtx|gtx|mx)\s*-?\s*(\d{3,4})\s*(ti|super)?\b/g, m => `${m[1]} ${m[2]}${m[3] ? ` ${m[3]}` : ''}`],
+  [/\b(?:geforce\s+)?(rtx|gtx|mx)\s*-?\s*(\d{3,4})\s*(ti\s*super|ti|super)?\b/g, m => `${m[1]} ${m[2]}${m[3] ? ` ${m[3].replace(/\s+/g, ' ')}` : ''}`],
   [/\brtx\s+a(\d{3,4})\b/g, m => `RTX A${m[1]}`],
   [/\brtx\s+(pro\s+)?(\d{3,4})\s+(ada|blackwell)\b/g, m => `RTX ${m[1] ?? ''}${m[2]} ${m[3]}`],
   [/\b(?:nvidia|quadro)\s+(?:quadro\s+)?([tpa])(\d{3,4})\b/g, m => `${m[1]}${m[2]}`],
-  [/\b(?:amd\s+)?radeon\s+(pro\s+)?(rx\s*)?(\d{3,4})\s*(m|s|xt)?\b/g, m => `RADEON ${m[1] ?? ''}${m[2] ? 'RX ' : ''}${m[3]}${m[4] ?? ''}`],
-  [/\brx\s*(\d{4})\s*(m|s|xt)?\b/g, m => `RADEON RX ${m[1]}${m[2] ?? ''}`],
+  [/\b(?:amd\s+)?radeon\s+(pro\s+)?(rx\s*)?(\d{3,4})\s*(xtx|xt|gre|m|s)?\b/g, m => `RADEON ${m[1] ?? ''}${m[2] ? 'RX ' : ''}${m[3]}${m[4] ?? ''}`],
+  [/\brx\s*(\d{4})\s*(xtx|xt|gre|m|s)?\b/g, m => `RADEON RX ${m[1]}${m[2] ?? ''}`],
   [/\brx\s*([45][4-9]0)\b/g, m => `RADEON RX ${m[1]}`],
   [/\b(?:radeon\s+)?(?:rx\s+)?vega\s*(\d{1,2})\b/g, m => `RADEON VEGA ${m[1]}`],
   [/\bradeon\s+graphics\b/g, () => 'RADEON GRAPHICS'],
@@ -394,13 +394,15 @@ export const specsFor = (item, category) => category === 'phones' ? extractPhone
 // Each filter: the specs key it checks, the wanted value, and whether it is a minimum.
 const checks = filters => [['brand',filters.brand], ['os',filters.phoneOs], ['chip',filters.phoneChip], ['cpuVendor',filters.cpuVendor], ['cpuSeries',filters.cpuSeries], ['cpu',filters.cpuModel], ['gpuVendor',filters.gpuVendor], ['gpuSeries',filters.gpuSeries], ['gpuTier',filters.gpuTier], ['gpu',filters.gpuModel],
   ['ramType',filters.ramType], ['diskType',filters.diskType], ['ramGb',filters.minRamGb,true], ['storageGb',filters.minStorageGb,true]];
+// A class filter is a tier ("60") or, with a series chosen, one card ("RX 7600 XT", not "RX 7600").
+export const classMatches = (wanted, tier, gpu) => /^\d+$/.test(wanted) ? tier === +wanted : gpu != null && chipMatches('gpu', wanted, gpu);
 export function hardwareMatches(specs, filters, category) {
   const active = new Set(filterKeys[category] ?? []);
   if (!active.size || !specs) return true;
   for (const [key, wanted, minimum] of checks(filters)) {
     if (!active.has(key) || wanted == null || wanted === '') continue;
     if (specs[key] == null) { if (!filters.includeUnknownSpecs) return false; }
-    else if (minimum ? specs[key] < wanted : key === 'cpu' || key === 'gpu' ? !chipMatches(key, wanted, specs[key]) : key === 'gpuSeries' ? !seriesMatches(wanted, specs[key]) : key === 'gpuTier' ? specs[key] !== +wanted : canonical(specs[key]) !== canonical(wanted)) return false;
+    else if (minimum ? specs[key] < wanted : key === 'cpu' || key === 'gpu' ? !chipMatches(key, wanted, specs[key]) : key === 'gpuSeries' ? !seriesMatches(wanted, specs[key]) : key === 'gpuTier' ? !classMatches(wanted, specs[key], specs.gpu) : canonical(specs[key]) !== canonical(wanted)) return false;
   }
   return true;
 }

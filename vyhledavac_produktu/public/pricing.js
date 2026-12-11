@@ -1,12 +1,13 @@
 // Raised with every change the server must load. The page compares it with the running server,
 // which keeps the code it started with until spustit.cmd is run again.
-export const appVersion = 8;
+export const appVersion = 18;
 
 const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
 
+// The difference is counted against the full price of a new piece.
 export function calculateProfit(newPriceCzk, purchasePriceCzk, targetProfit = 0) {
   if (!Number.isFinite(newPriceCzk) || newPriceCzk <= 0) return null;
-  return calculateFromResale(newPriceCzk * 0.75, purchasePriceCzk, targetProfit);
+  return calculateFromResale(newPriceCzk, purchasePriceCzk, targetProfit);
 }
 
 export function calculateFromResale(resaleCzk, purchasePriceCzk, targetProfit = 0, resaleLabel) {
@@ -53,7 +54,12 @@ export function mergeCosts(saved) {
 export function calculateNet(resale, item, costs = defaultCosts, targetProfit = 0, importCzk = 0) {
   if (!Number.isFinite(resale) || resale <= 0) return null;
   const lines = [];
-  for (const d of item.defects ?? []) if (costs.repair[d.id] != null) lines.push({ label: costLabels[d.id] ?? d.label, czk: costs.repair[d.id] });
+  // A found spare part replaces the flat estimate for its defect ("Displej / obraz · díl 1 377").
+  for (const d of item.defects ?? []) {
+    const part = item.partPrices?.[d.id];
+    if (part?.status === 'matched' && Number.isFinite(part.priceCzk)) lines.push({ label: `${costLabels[d.id] ?? d.label} · díl`, czk: part.priceCzk, part: { title: part.title, url: part.url, source: part.source, inStock: part.inStock } });
+    else if (costs.repair[d.id] != null) lines.push({ label: `${costLabels[d.id] ?? d.label} (odhad)`, czk: costs.repair[d.id] });
+  }
   for (const r of item.risks ?? []) if (costs.risk[r.id] != null) lines.push({ label: costLabels[r.id] ?? r.label, czk: costs.risk[r.id] });
   const repair = lines.reduce((sum, l) => sum + l.czk, 0);
   const shipping = Number.isFinite(item.shippingCzk) ? item.shippingCzk : costs.shipping;
